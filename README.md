@@ -1,0 +1,394 @@
+# Olist E-Commerce Customer Analytics (SQL)
+
+Customer-level analysis of the Brazilian Olist e-commerce dataset using **PostgreSQL**: who the customers are, how valuable they are, how often they come back, and whether the first-order experience relates to repeat purchasing.
+
+> **Tech:** PostgreSQL · pgAdmin · CTEs · window functions (`ROW_NUMBER()`, `NTILE()`) · views & materialized views
+> **Focus areas:** data quality · cohorts · RFM segmentation · retention drivers · observed customer lifetime value (LTV)
+
+---
+
+## Table of Contents
+
+1. [Business Questions](#business-questions)
+2. [TL;DR: Headline Results](#tldr-headline-results)
+3. [Dataset](#dataset)
+4. [Data Model and Analytical Decisions](#data-model-and-analytical-decisions)
+5. [Analysis and Findings](#analysis-and-findings)
+   - [1. RFM Segmentation](#1-rfm-customer-segmentation)
+   - [2. First-Order Delivery and Retention](#2-first-order-delivery-experience-and-retention)
+   - [3. First-Order Review Score and Retention](#3-first-order-review-score-and-retention)
+   - [4. First-Order Category and Retention](#4-first-order-product-category-and-retention)
+   - [5. First-Order Value and Retention](#5-first-order-value-and-retention)
+   - [6. Payment Type and Retention](#6-payment-type-and-retention)
+   - [7. Category-Level Observed LTV](#7-category-level-observed-customer-lifetime-value)
+6. [Overall Business Takeaways](#overall-business-takeaways)
+7. [Methodological Considerations and Limitations](#methodological-considerations-and-limitations)
+8. [SQL Concepts Demonstrated](#sql-concepts-demonstrated)
+9. [Repository Structure](#repository-structure)
+10. [How to Run](#how-to-run)
+
+---
+
+## Business Questions
+
+This project goes beyond basic sales reporting. It analyses **customers**, not orders treated as independent customers, to answer:
+
+- Which customer segments contribute the most revenue?
+- How many customers return to make another purchase?
+- Does the first-order experience relate to future purchasing behaviour?
+- Which product categories have higher observed customer value?
+- Do payment methods, delivery performance, or review scores show differences in repeat-purchase rates?
+
+---
+
+## TL;DR: Headline Results
+
+| # | Finding | Key Numbers |
+|---|---|---|
+| 1 | **Revenue is concentrated in a few high-value segments.** | At-Risk Big Spenders: **17.24%** of customers, **40.53%** of revenue |
+| 2 | **One-time buying is the main retention challenge.** | Lost One-Timers are the largest segment (**37.13%** of customers) |
+| 3 | **High first-order spend does not guarantee a return.** | Lowest value quartile: **3.37%** return rate vs. highest: **2.95%** |
+| 4 | **Late first deliveries show a small retention gap.** | **2.83%** vs. **3.18%** (0.35 percentage points) |
+| 5 | **Review score and repeat purchasing show no simple linear pattern.** | Range: **2.79%** (score 4) to **3.32%** (score 3) |
+| 6 | **First-order category varies substantially in return rate and LTV.** | Return rate: **5.52%** (fashion_bags_accessories) to **1.19%** (musical_instruments) |
+| 7 | **Payment-type differences are small.** | Voucher **3.76%** vs. Debit Card **2.67%** |
+
+> All results are **associations**, not causal claims. See [Limitations](#methodological-considerations-and-limitations).
+
+---
+
+## Dataset
+
+The project uses the **Olist Brazilian E-Commerce** dataset. Seven source tables were loaded into PostgreSQL:
+
+| Table | Rows |
+|---|---:|
+| Customers | 99,441 |
+| Orders | 99,441 |
+| Order Items | 112,650 |
+| Order Payments | 103,886 |
+| Order Reviews | 99,224 |
+| Products | 32,951 |
+| Category Translation | 71 |
+| **Total** | **547,664** |
+
+Original data lives in a dedicated **`raw`** schema. A separate **`stg`** schema holds analysis-ready views and materialized views.
+
+---
+
+## Data Model and Analytical Decisions
+
+Before any customer analysis, a staging layer was built to standardise the analytical grain and avoid common SQL aggregation errors.
+
+```text
+raw schema (7 source tables)
+        │
+        ▼
+stg.order_revenue ──┐   (view)                  order-level revenue
+stg.order_review  ──┤   (view)                  latest review per order
+stg.orders        ──┤   (materialized view)     clean, eligible orders
+stg.order_category ─┤   (materialized view)     primary category per order
+stg.customer_first_order (materialized view)    first order per customer
+        │
+        ▼
+Cohort / RFM / Retention-driver / LTV analyses
+```
+
+### Key decisions
+
+| # | Decision | Rationale |
+|---|---|---|
+| 1 | **Customer identity:** use `customer_unique_id`, not `customer_id` | The same customer can have multiple customer records across orders |
+| 2 | **Order eligibility:** exclude `canceled` and `unavailable` orders | Keeps only orders relevant to customer behaviour |
+| 3 | **Revenue:** order value = sum of item price + freight value | Consistent order-level revenue definition |
+| 4 | **Join fan-out prevention:** aggregate order revenue *before* joining other order-level attributes | Prevents inflated totals from one-to-many joins |
+| 5 | **Review selection:** keep the latest review per order via `ROW_NUMBER()` | Avoids duplicate rows when joining reviews |
+| 6 | **Primary category:** category of the order's highest-priced item | One category per order for category-level analysis |
+| 7 | **First order:** `ROW_NUMBER()` partitioned by `customer_unique_id` | Identifies each customer's first purchase |
+
+---
+
+## Analysis and Findings
+
+### 1. RFM Customer Segmentation
+
+RFM scores customers on three dimensions:
+
+- **Recency:** how recently a customer purchased
+- **Frequency:** how often a customer purchased
+- **Monetary:** how much revenue a customer generated
+
+> **Note on frequency:** approximately 97% of customers had exactly one order. Applying `NTILE()` directly to frequency would create many tied values and no meaningful groups, so frequency required special treatment.
+
+#### Customer Segment Results
+
+| Customer Segment | Customers | % Customers | Revenue (R$) | % Revenue | Avg. Order Value (R$) | Avg. Recency (Days) |
+|---|---:|---:|---:|---:|---:|---:|
+| At-Risk Big Spenders | 16,373 | 17.24% | 6,378,130 | 40.53% | 389.55 | 305 |
+| Lost One-Timers | 35,268 | 37.13% | 3,120,308 | 19.83% | 88.47 | 371 |
+| New High-Value | 11,467 | 12.07% | 3,056,353 | 19.42% | 266.53 | 64 |
+| One-Time, Cooling | 17,519 | 18.44% | 1,566,069 | 9.95% | 89.39 | 173 |
+| New Customers | 11,469 | 12.07% | 724,451 | 4.60% | 63.17 | 62 |
+| Loyal / Active Repeaters | 1,576 | 1.66% | 495,339 | 3.15% | 314.30 | 118 |
+| Lapsed Repeaters | 1,311 | 1.38% | 394,876 | 2.51% | 301.20 | 359 |
+
+*Percentages are reproduced from the RFM query output. Currency is the Brazilian real (R$).*
+
+#### Key findings
+
+1. **At-Risk Big Spenders are the most commercially important segment.** They are 17.24% of customers but contribute 40.53% of the segment revenue shown in the output. Average order value is R$389.55 and average recency is 305 days, a potentially valuable reactivation opportunity.
+2. **Lost One-Timers are the largest segment.** They account for 37.13% of customers, with average recency of 371 days and average order value of R$88.47. This highlights the challenge of converting one-time buyers into repeat customers.
+3. **New High-Value customers are a promising group.** They contribute 19.42% of revenue from 12.07% of customers, with average recency of 64 days and average order value of R$266.53. Worth prioritising for early retention initiatives.
+4. **Loyal / Active Repeaters are small but valuable.** They are only 1.66% of customers, with an average order value of R$314.30. Their small size reinforces the opportunity to improve repeat purchasing.
+
+#### Business implications
+
+- Prioritise reactivation campaigns for high-value customers who have become inactive.
+- Focus on converting one-time buyers into repeat customers.
+- Develop early engagement strategies for new high-value customers.
+- Investigate what distinguishes repeat purchasers from one-time buyers.
+
+---
+
+### 2. First-Order Delivery Experience and Retention
+
+Compares the **180-day repeat-purchase rate** by whether the customer's first order was delivered late.
+
+| First Order Delivered Late? | Customers | 180-Day Return Rate |
+|---|---:|---:|
+| No | 52,240 | 3.18% |
+| Yes | 4,693 | 2.83% |
+
+**Finding:** customers whose first order was late returned at 2.83%, versus 3.18% for those whose first order was not late, a difference of **0.35 percentage points**.
+
+**Implication:** delivery reliability may be worth investigating as part of a broader retention strategy. This comparison alone does not establish that late delivery *causes* lower retention; other factors may influence the result.
+
+---
+
+### 3. First-Order Review Score and Retention
+
+| First-Order Review Score | Customers | 180-Day Return Rate |
+|---|---:|---:|
+| 1 | 6,580 | 3.25% |
+| 2 | 1,903 | 2.84% |
+| 3 | 5,035 | 3.32% |
+| 4 | 11,412 | 2.79% |
+| 5 | 32,688 | 3.26% |
+
+**Finding:** return rates do not rise or fall consistently with review score.
+
+- Score 3 has the highest return rate (3.32%).
+- Score 4 has the lowest (2.79%).
+- Score 5 sits at 3.26%.
+
+**Implication:** a higher review score does not automatically correspond to a higher repeat-purchase rate here. Satisfaction and retention should not be treated as interchangeable metrics; further analysis is needed to understand the relationship.
+
+---
+
+### 4. First-Order Product Category and Retention
+
+Customers are grouped by the **primary category** of their first order (the category of the highest-priced item).
+
+| First-Order Category | Customers | 180-Day Return Rate |
+|---|---:|---:|
+| fashion_bags_accessories | 1,196 | 5.52% |
+| bed_bath_table | 5,562 | 5.11% |
+| furniture_decor | 3,905 | 4.74% |
+| sports_leisure | 4,718 | 4.05% |
+| pet_shop | 853 | 3.40% |
+| health_beauty | 4,572 | 3.32% |
+| computers_accessories | 4,025 | 3.23% |
+| garden_tools | 2,376 | 2.65% |
+| housewares | 3,039 | 2.60% |
+| perfumery | 2,060 | 2.57% |
+| baby | 1,554 | 2.57% |
+| office_furniture | 825 | 2.42% |
+| small_appliances | 383 | 2.35% |
+| unknown | 1,078 | 2.32% |
+| toys | 2,704 | 2.29% |
+| watches_gifts | 2,761 | 2.21% |
+| telephony | 2,704 | 2.14% |
+| auto | 1,976 | 2.13% |
+| electronics | 1,461 | 2.12% |
+| stationery | 1,423 | 2.11% |
+| consoles_games | 775 | 1.55% |
+| luggage_accessories | 719 | 1.53% |
+| cool_stuff | 2,667 | 1.31% |
+| musical_instruments | 336 | 1.19% |
+
+**Findings**
+
+- Fashion bags and accessories had the highest return rate at 5.52%.
+- Bed, bath and table followed at 5.11%, then furniture decor at 4.74%.
+- Musical instruments (1.19%) and cool stuff (1.31%) had comparatively low return rates.
+
+**Implication:** first product category may be useful for customer segmentation and retention experiments. Interpret carefully: customer counts vary considerably across categories, and category alone does not explain *why* customers return.
+
+---
+
+### 5. First-Order Value and Retention
+
+Customers are divided into four quartiles by first-order value.
+
+| Quartile | Min First-Order Value (R$) | Max First-Order Value (R$) | Customers | 180-Day Return Rate |
+|---|---:|---:|---:|---:|
+| 1 | 10.07 | 61.64 | 14,524 | 3.37% |
+| 2 | 61.64 | 104.19 | 14,523 | 3.26% |
+| 3 | 104.19 | 175.32 | 14,523 | 3.03% |
+| 4 | 175.32 | 13,664.08 | 14,523 | 2.95% |
+
+**Finding:** the lowest-value quartile has the highest return rate (3.37%) and the highest-value quartile the lowest (2.95%). Customers who spend more on their first purchase do not necessarily return more often.
+
+**Implication:** first-order value alone may not be a reliable indicator of future loyalty. Retention strategies should consider purchasing behaviour and customer experience, not just initial order value.
+
+---
+
+### 6. Payment Type and Retention
+
+| Payment Type | Customers | 180-Day Return Rate |
+|---|---:|---:|
+| Voucher | 1,888 | 3.76% |
+| Boleto | 12,149 | 3.14% |
+| Credit Card | 43,456 | 3.14% |
+| Debit Card | 599 | 2.67% |
+
+**Findings**
+
+- Voucher users had the highest return rate (3.76%).
+- Boleto and credit card users both recorded 3.14%.
+- Debit card users had the lowest (2.67%).
+
+**Implication:** payment type may be a useful segmentation variable. However, differences are relatively small and the debit card group is much smaller than the credit card group, so these results do not establish that payment method drives repeat purchasing.
+
+---
+
+### 7. Category-Level Observed Customer Lifetime Value
+
+Customer value by the category of the first purchase. The metric is **observed LTV** based on revenue available in the dataset. It is **not** a predictive LTV model.
+
+*Selected results:*
+
+| First-Order Category | Customers | Average LTV (R$) | Average Orders |
+|---|---:|---:|---:|
+| musical_instruments | 606 | 338.37 | 1.018 |
+| small_appliances | 607 | 333.57 | 1.023 |
+| office_furniture | 1,243 | 276.57 | 1.022 |
+| watches_gifts | 5,425 | 238.07 | 1.024 |
+| construction_tools_construction | 711 | 229.40 | 1.023 |
+| furniture_living_room | 396 | 220.49 | 1.061 |
+| home_construction | 456 | 209.72 | 1.026 |
+| cool_stuff | 3,529 | 199.01 | 1.022 |
+| home_confort | 363 | 187.31 | 1.044 |
+| auto | 3,763 | 180.81 | 1.023 |
+| baby | 2,743 | 174.14 | 1.023 |
+| garden_tools | 3,369 | 171.84 | 1.032 |
+| consoles_games | 1,030 | 170.55 | 1.020 |
+| luggage_accessories | 998 | 169.80 | 1.022 |
+| health_beauty | 8,502 | 169.20 | 1.031 |
+| audio | 339 | 165.84 | 1.027 |
+| computers_accessories | 6,412 | 163.37 | 1.032 |
+| sports_leisure | 7,324 | 156.57 | 1.045 |
+| pet_shop | 1,647 | 153.68 | 1.032 |
+| unknown | 1,357 | 153.24 | 1.032 |
+| furniture_decor | 6,012 | 149.25 | 1.049 |
+| toys | 3,737 | 149.03 | 1.028 |
+| perfumery | 3,044 | 148.46 | 1.030 |
+| bed_bath_table | 8,859 | 140.22 | 1.050 |
+| housewares | 5,597 | 138.46 | 1.029 |
+| home_appliances | 688 | 137.87 | 1.105 |
+| stationery | 2,228 | 124.73 | 1.025 |
+| books_general_interest | 494 | 112.37 | 1.026 |
+| fashion_bags_accessories | 1,727 | 106.42 | 1.070 |
+| telephony | 4,076 | 97.99 | 1.026 |
+| food | 429 | 86.24 | 1.033 |
+| electronics | 2,484 | 82.66 | 1.017 |
+
+**Findings**
+
+- Musical instruments and small appliances have the highest average observed LTV.
+- Office furniture and watches/gifts also show relatively high LTV.
+- Electronics, food, and telephony are among the lower-value categories.
+- Average order counts are close to one across all categories.
+
+**Implication:** the highest-value first-order categories are not necessarily those with the highest repeat-purchase rates. Customer *value* and customer *retention* measure different things, and higher LTV should not be read as proof that a category creates more loyal customers.
+
+---
+
+## Overall Business Takeaways
+
+1. **Revenue is concentrated among high-value segments.** At-Risk Big Spenders account for 40.53% of the revenue in the RFM output despite being 17.24% of customers.
+2. **One-time purchasing is a major retention challenge.** Lost One-Timers form the largest RFM segment at 37.13%.
+3. **High initial spending does not guarantee repeat purchasing.** The lowest first-order value quartile has a higher return rate than the highest.
+4. **First-order delivery performance shows a small retention difference.** Late first orders have a 0.35 percentage-point lower return rate.
+5. **Review score and repeat purchasing show no simple linear relationship** in the observed results.
+6. **First-order category is a useful segmentation dimension.** Return rates and average observed LTV vary substantially.
+7. **Payment-type differences are relatively small.** Voucher users show the highest return rate, but this is an association, not evidence of causation.
+
+**The key opportunity** is not simply acquiring more customers, but retaining valuable ones and converting one-time buyers into repeat purchasers.
+
+---
+
+## Methodological Considerations and Limitations
+
+- **180-day return rate** measures whether a customer placed another order within 180 days of their first purchase. It is not a monthly retention rate.
+- **Right-censoring:** customers without a full 180-day observation window are excluded. The retention-driver analysis applies a maturity filter.
+- **Differing customer counts:** counts differ across result tables because availability of review, delivery, payment, and category information differs.
+- **Single category per order:** category analysis uses the highest-priced item's category, which simplifies multi-category orders.
+- **RFM** segments are based on observed historical behaviour, not a predictive model.
+- **Observed LTV** uses revenue available in the dataset and is not a forecast of future revenue.
+- **Association, not causation:** these analyses identify patterns only.
+- **No acquisition channel:** the Olist core dataset lacks a reliable acquisition-channel field, so channel-level retention and marketing ROI are not claimed.
+
+---
+
+## SQL Concepts Demonstrated
+
+- Multi-table joins and aggregation
+- Common Table Expressions (CTEs)
+- Window functions: `ROW_NUMBER()` and `NTILE()`
+- Customer-level vs. order-level analytical grain
+- Conditional aggregation
+- Date and interval calculations
+- Cohort analysis
+- RFM segmentation
+- Views and materialized views
+- Data validation and reconciliation
+- Retention-rate and observed LTV calculations
+
+---
+
+## Repository Structure
+
+```text
+olist-customer-analytics-sql/
+│
+├── 00_setup_schema.sql              # Create raw schema and source tables
+├── 01_data_quality_checks.sql       # Inspect source data quality
+├── 02_build_clean_layer.sql         # Build stg views / materialized views
+├── 03_cohort_retention.sql          # Customer cohorts and repeat purchasing
+├── 04_rfm_segmentation.sql          # RFM scoring and segments
+├── 05_retention_drivers_and_clv.sql # Retention drivers and observed LTV
+│
+└── README.md
+```
+
+---
+
+## How to Run
+
+1. Create a PostgreSQL database named `olist_analytics`.
+2. Run `00_setup_schema.sql` to create the `raw` schema and source tables.
+3. Import the seven Olist CSV files into their respective raw tables.
+4. Run `01_data_quality_checks.sql`.
+5. Run `02_build_clean_layer.sql`.
+6. Run `03_cohort_retention.sql`.
+7. Run `04_rfm_segmentation.sql`.
+8. Run `05_retention_drivers_and_clv.sql`.
+
+> Run the scripts **in numerical order**; later scripts depend on objects created by earlier ones.
+
+---
+
+## Conclusion
+
+This project shows how SQL can turn raw e-commerce data into customer-level insight. Rather than stopping at total sales and order counts, it investigates who the customers are, how valuable they are, when they return, and how their first-order experience relates to later purchasing.
