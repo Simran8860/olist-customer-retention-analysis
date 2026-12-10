@@ -46,7 +46,7 @@ This project goes beyond basic sales reporting. It analyses **customers**, not o
 
 | # | Finding | Key Numbers |
 |---|---|---|
-| 1 | **Revenue is concentrated in a few high-value segments.** | At-Risk Big Spenders: **17.24%** of customers, **40.53%** of revenue |
+| 1 | **A one-time high-spend group accounts for a large share of observed revenue.** | At-Risk Big Spenders: **17.24%** of customers, **40.53%** of revenue; this share is partly by construction because the segment is selected using the top monetary score |
 | 2 | **One-time buying is the main retention challenge.** | **96.96%** had one observed order; repeat customers were **3.04%** (2,887 of 94,983) |
 | 3 | **High first-order spend does not guarantee a return.** | Lowest value quartile: **3.37%** return rate vs. highest: **2.95%** |
 | 4 | **The late-delivery retention difference is inconclusive.** | **2.83%** late vs. **3.18%** not late; difference **+0.35 pp** (approx. 95% CI: **−0.15 to +0.85 pp**) |
@@ -153,7 +153,7 @@ The labels follow the order of the `CASE` branches in `04_rfm_segmentation.sql`:
 
 #### Key findings
 
-1. **At-Risk Big Spenders are the most commercially important segment.** They are 17.24% of customers but contribute 40.53% of the segment revenue shown in the output. Average order value is R$389.55 and average recency is 305 days, a potentially valuable reactivation opportunity.
+1. **At-Risk Big Spenders are high-value one-time buyers who have not returned.** They are 17.24% of customers and account for 40.53% of revenue in the RFM output. Because the segment explicitly selects customers in the top monetary score, that revenue share is partly by construction—not an independent discovery. The actionable signal is their single-order status and 305-day average recency; they may be candidates for carefully targeted reactivation.
 2. **Lost One-Timers are the largest segment.** They account for 37.13% of customers, with average recency of 371 days and average order value of R$88.47. This highlights the challenge of converting one-time buyers into repeat customers.
 3. **New High-Value customers are a promising group.** They contribute 19.42% of revenue from 12.07% of customers, with average recency of 64 days and average order value of R$266.53. Worth prioritising for early retention initiatives.
 4. **Loyal / Active Repeaters are small but valuable.** They are only 1.66% of customers, with an average order value of R$314.30. Their small size reinforces the opportunity to improve repeat purchasing.
@@ -241,8 +241,8 @@ Customers are grouped by the **primary category** of their first order (the cate
 
 - Fashion bags and accessories had the highest *displayed* rate (5.52%), but its sample is 1,196 customers. It is excluded from the chart's 2,000-customer comparison.
 - Among categories with at least 2,000 customers, bed_bath_table is highest (5.11%, n=5,562) and cool_stuff is lowest (1.31%, n=2,667). Telephony is 2.14% (n=2,704), not the lowest large-sample category.
-- Bed, bath and table followed at 5.11%, then furniture decor at 4.74%.
-- Musical instruments (1.19%) and cool stuff (1.31%) had comparatively low return rates.
+- Furniture decor followed bed_bath_table at 4.74% among the larger categories.
+- Musical instruments had a 1.19% displayed rate, but only 336 customers; this is a small-sample result and is not used as the low-end category headline.
 
 **Implication:** first product category may be useful for customer segmentation and retention experiments. Interpret carefully: customer counts vary considerably across categories, and category alone does not explain *why* customers return.
 
