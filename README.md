@@ -21,11 +21,12 @@ Customer-level analysis of the Brazilian Olist e-commerce dataset using **Postgr
    - [5. First-Order Value and Retention](#5-first-order-value-and-retention)
    - [6. Payment Type and Retention](#6-payment-type-and-retention)
    - [7. Category-Level Observed LTV](#7-category-level-observed-customer-lifetime-value)
-6. [Overall Business Takeaways](#overall-business-takeaways)
-7. [Methodological Considerations and Limitations](#methodological-considerations-and-limitations)
-8. [SQL Concepts Demonstrated](#sql-concepts-demonstrated)
-9. [Repository Structure](#repository-structure)
-10. [How to Run](#how-to-run)
+6. [Cohort Retention](#8-cohort-retention)
+7. [Overall Business Takeaways](#overall-business-takeaways)
+8. [Methodological Considerations and Limitations](#methodological-considerations-and-limitations)
+9. [SQL Concepts Demonstrated](#sql-concepts-demonstrated)
+10. [Repository Structure](#repository-structure)
+11. [How to Run](#how-to-run)
 
 ---
 
@@ -46,20 +47,20 @@ This project goes beyond basic sales reporting. It analyses **customers**, not o
 | # | Finding | Key Numbers |
 |---|---|---|
 | 1 | **Revenue is concentrated in a few high-value segments.** | At-Risk Big Spenders: **17.24%** of customers, **40.53%** of revenue |
-| 2 | **One-time buying is the main retention challenge.** | Lost One-Timers are the largest segment (**37.13%** of customers) |
+| 2 | **One-time buying is the main retention challenge.** | **96.96%** had one observed order; repeat customers were **3.04%** (2,887 of 94,983) |
 | 3 | **High first-order spend does not guarantee a return.** | Lowest value quartile: **3.37%** return rate vs. highest: **2.95%** |
-| 4 | **Late first deliveries show a small retention gap.** | **2.83%** vs. **3.18%** (0.35 percentage points) |
+| 4 | **The late-delivery retention difference is inconclusive.** | **2.83%** late vs. **3.18%** not late; difference **+0.35 pp** (approx. 95% CI: **−0.15 to +0.85 pp**) |
 | 5 | **Review score and repeat purchasing show no simple linear pattern.** | Range: **2.79%** (score 4) to **3.32%** (score 3) |
-| 6 | **First-order category varies substantially in return rate and LTV.** | Return rate: **5.52%** (fashion_bags_accessories) to **1.19%** (musical_instruments) |
+| 6 | **First-order category is a useful segmentation dimension, with sample-size caveats.** | Among categories with **2,000+ customers**: **5.11%** (bed_bath_table, n=5,562) to **1.31%** (cool_stuff, n=2,667) |
 | 7 | **Payment-type differences are small.** | Voucher **3.76%** vs. Debit Card **2.67%** |
 
-> All results are **associations**, not causal claims. See [Limitations](#methodological-considerations-and-limitations).
+> All results are **associations**, not causal claims. The delivery confidence interval is an approximate normal interval calculated from displayed rounded rates and counts. See [Limitations](#methodological-considerations-and-limitations).
 
 ---
 
 ## Dataset
 
-The project uses the **Olist Brazilian E-Commerce** dataset. Seven source tables were loaded into PostgreSQL:
+The project uses the **[Olist Brazilian E-Commerce](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)** dataset. Seven source tables were loaded into PostgreSQL:
 
 | Table | Rows |
 |---|---:|
@@ -72,7 +73,7 @@ The project uses the **Olist Brazilian E-Commerce** dataset. Seven source tables
 | Category Translation | 71 |
 | **Total** | **547,664** |
 
-Original data lives in a dedicated **`raw`** schema. A separate **`stg`** schema holds analysis-ready views and materialized views.
+Original data lives in a dedicated **`raw`** schema. A separate **`stg`** schema holds analysis-ready views and materialized views. The CSV data is not committed to this repository. Import these seven files from the Kaggle download: `olist_customers_dataset.csv`, `olist_orders_dataset.csv`, `olist_order_items_dataset.csv`, `olist_order_payments_dataset.csv`, `olist_order_reviews_dataset.csv`, `olist_products_dataset.csv`, and `product_category_name_translation.csv`. A related [e-commerce dashboard project](https://github.com/Simran8860/ecommerce-customer-insights) is maintained separately.
 
 ---
 
@@ -132,7 +133,23 @@ RFM scores customers on three dimensions:
 | Loyal / Active Repeaters | 1,576 | 1.66% | 495,339 | 3.15% | 314.30 | 118 |
 | Lapsed Repeaters | 1,311 | 1.38% | 394,876 | 2.51% | 301.20 | 359 |
 
-*Percentages are reproduced from the RFM query output. Currency is the Brazilian real (R$).*
+*Percentages are reproduced from the RFM query output. Currency is the Brazilian real (R$).* 
+
+![RFM segment customer share versus revenue share](images/rfm_segments.png)
+
+<details><summary>Exact RFM segment rules used in the SQL CASE expression</summary>
+
+The labels follow the order of the `CASE` branches in `04_rfm_segmentation.sql`:
+
+- **Loyal / Active Repeaters:** `f_score >= 2 AND r_score >= 3`.
+- **Lapsed Repeaters:** `f_score >= 2 AND r_score <= 2`.
+- **New High-Value:** `f_score = 1 AND r_score = 4 AND m_score >= 3`.
+- **New Customers:** `f_score = 1 AND r_score = 4` after the New High-Value branch (remaining lower monetary scores).
+- **At-Risk Big Spenders:** `f_score = 1 AND m_score = 4` after the New High-Value branch; these are not the `r_score = 4` customers already assigned above.
+- **Lost One-Timers:** `f_score = 1 AND r_score <= 2` after the At-Risk branch.
+- **One-Time, Cooling:** the remaining single-order customers not assigned to an earlier branch.
+
+</details>
 
 #### Key findings
 
@@ -159,7 +176,9 @@ Compares the **180-day repeat-purchase rate** by whether the customer's first or
 | No | 52,240 | 3.18% |
 | Yes | 4,693 | 2.83% |
 
-**Finding:** customers whose first order was late returned at 2.83%, versus 3.18% for those whose first order was not late, a difference of **0.35 percentage points**.
+![First-order delivery, review and value retention comparisons](images/retention_drivers.png)
+
+**Finding:** customers whose first order was late returned at 2.83%, versus 3.18% for those whose first order was not late, a difference of **0.35 percentage points**. The not-late minus late difference is approximately **+0.35 percentage points**, with an approximate 95% normal confidence interval of **−0.15 to +0.85 percentage points**. Because this interval includes zero, the data do not establish a clear difference.
 
 **Implication:** delivery reliability may be worth investigating as part of a broader retention strategy. This comparison alone does not establish that late delivery *causes* lower retention; other factors may influence the result.
 
@@ -216,9 +235,12 @@ Customers are grouped by the **primary category** of their first order (the cate
 | cool_stuff | 2,667 | 1.31% |
 | musical_instruments | 336 | 1.19% |
 
+![First-order category return rate for categories with at least 2,000 customers](images/category_return_rate.png)
+
 **Findings**
 
-- Fashion bags and accessories had the highest return rate at 5.52%.
+- Fashion bags and accessories had the highest *displayed* rate (5.52%), but its sample is 1,196 customers. It is excluded from the chart's 2,000-customer comparison.
+- Among categories with at least 2,000 customers, bed_bath_table is highest (5.11%, n=5,562) and cool_stuff is lowest (1.31%, n=2,667). Telephony is 2.14% (n=2,704), not the lowest large-sample category.
 - Bed, bath and table followed at 5.11%, then furniture decor at 4.74%.
 - Musical instruments (1.19%) and cool stuff (1.31%) had comparatively low return rates.
 
@@ -314,6 +336,16 @@ Customer value by the category of the first purchase. The metric is **observed L
 
 ---
 
+## 8. Cohort Retention
+
+Cohorts are grouped by the calendar month of each customer's first eligible purchase, using `customer_unique_id`. Month 0 is the acquisition month; month 1 is the following calendar month. Retention for a cohort-month cell is the percentage of the original cohort with at least one eligible order in that calendar month.
+
+The updated `03_cohort_retention.sql` uses the last fully observed activity month as its maturity boundary. It distinguishes an observed month with zero returning customers (0%) from an immature month that is not yet fully observable (not returned). This avoids treating a partial final month as a completed retention period. The script's first result set (`3A`) is the long-format export for the heatmap; the second (`3B`) is a compact pivot.
+
+**Cohort results and heatmap are pending a fresh run against the local PostgreSQL database.** The source CSVs and database result export are not present in this GitHub repository, so no cohort percentages or heatmap have been fabricated. After running the updated script, export result set 3A to CSV; the heatmap and the data-backed written interpretation can then be added.
+
+---
+
 ## Overall Business Takeaways
 
 1. **Revenue is concentrated among high-value segments.** At-Risk Big Spenders account for 40.53% of the revenue in the RFM output despite being 17.24% of customers.
@@ -368,6 +400,11 @@ olist-customer-analytics-sql/
 ├── 03_cohort_retention.sql          # Customer cohorts and repeat purchasing
 ├── 04_rfm_segmentation.sql          # RFM scoring and segments
 ├── 05_retention_drivers_and_clv.sql # Retention drivers and observed LTV
+│
+├── images/
+│   ├── rfm_segments.png
+│   ├── category_return_rate.png
+│   └── retention_drivers.png
 │
 └── README.md
 ```
