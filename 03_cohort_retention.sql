@@ -1,18 +1,58 @@
 -- =====================================================================
 -- 03_cohort_retention.sql
--- Q: Of customers acquired in month X, what % ordered again in month X+n?
--- Scope: cohorts 2017-01 .. 2018-06. Earlier months are tiny; the last
--- months of the dataset are incomplete (right-censored).
+-- Customer cohort retention, repeat-purchase rate, and time to second order.
+--
+-- Run after:
+--   00_setup_schema.sql
+--   01_data_quality_checks.sql
+--   02_build_clean_layer.sql
+--
+-- Cohort definition:
+--   Month of each customer's first eligible order, using customer_unique_id.
+--
+-- Retention definition:
+--   Share of the original cohort with at least one eligible order in
+--   calendar month N after acquisition. Month 0 is the acquisition month.
+--
+-- Censoring:
+--   The last purchase month in the dataset may be incomplete. To avoid
+--   treating a partial month as a fully observed retention period, this
+--   script conservatively uses the calendar month before the month
+--   containing MAX(purchase_ts) as the last complete activity month.
 -- =====================================================================
 
 
--- 3a. CLASSIC COHORT RETENTION MATRIX
--- Long format, ready for Power BI
+-- 3A. BUILD THE LONG-FORM COHORT RETENTION RESULT
+-- One row per cohort month x fully observed month number (0 to 12).
+-- Zero-return months are retained as 0%; immature periods are omitted.
 
-WITH cohort AS (
-    SELECT customer_unique_id, cohort_month
+DROP MATERIALIZED VIEW IF EXISTS stg.cohort_retention;
+
+CREATE MATERIALIZED VIEW stg.cohort_retention AS
+
+WITH data_end AS (
+    SELECT
+        (
+            DATE_TRUNC('month', MAX(purchase_ts))
+            - INTERVAL '1 month'
+        )::date AS last_complete_activity_month
+    FROM stg.orders
+),
+
+cohort_members AS (
+    SELECT
+        customer_unique_id,
+        cohort_month
     FROM stg.customer_first_order
     WHERE cohort_month BETWEEN DATE '2017-01-01' AND DATE '2018-06-01'
+),
+
+cohort_sizes AS (
+    SELECT
+        cohort_month,
+        COUNT(DISTINCT customer_unique_id) AS cohort_customers
+    FROM cohort_members
+    GROUP BY cohort_month
 ),
 
 activity AS (
@@ -22,164 +62,123 @@ activity AS (
     FROM stg.orders
 ),
 
-cohort_activity AS (
-    SELECT
-        c.cohort_month,
-        c.customer_unique_id,
-        (EXTRACT(YEAR FROM a.activity_month)
-         - EXTRACT(YEAR FROM c.cohort_month)) * 12
-         +
-        (EXTRACT(MONTH FROM a.activity_month)
-         - EXTRACT(MONTH FROM c.cohort_month)) AS month_number
-    FROM cohort c
-    JOIN activity a USING (customer_unique_id)
+periods AS (
+    SELECT GENERATE_SERIES(0, 12)::int AS month_number
 ),
 
-cohort_size AS (
+period_grid AS (
     SELECT
-        cohort_month,
-        COUNT(*) AS cohort_customers
-    FROM cohort
-    GROUP BY cohort_month
+        cs.cohort_month,
+        cs.cohort_customers,
+        p.month_number,
+        d.last_complete_activity_month
+    FROM cohort_sizes cs
+    CROSS JOIN periods p
+    CROSS JOIN data_end d
+    WHERE
+        (
+            cs.cohort_month
+            + (p.month_number * INTERVAL '1 month')
+        )::date <= d.last_complete_activity_month
 )
 
 SELECT
-    ca.cohort_month,
-    cs.cohort_customers,
-    ca.month_number::int,
-    COUNT(DISTINCT ca.customer_unique_id) AS active_customers,
+    pg.cohort_month,
+    pg.cohort_customers,
+    pg.month_number,
+    pg.last_complete_activity_month,
+
+    COUNT(DISTINCT a.customer_unique_id) AS active_customers,
+
     ROUND(
-        100.0 * COUNT(DISTINCT ca.customer_unique_id)
-        / cs.cohort_customers,
+        100.0 * COUNT(DISTINCT a.customer_unique_id)
+        / NULLIF(pg.cohort_customers, 0),
         2
     ) AS retention_pct
-FROM cohort_activity ca
-JOIN cohort_size cs USING (cohort_month)
-WHERE ca.month_number BETWEEN 0 AND 12
+
+FROM period_grid pg
+
+JOIN cohort_members cm
+    ON cm.cohort_month = pg.cohort_month
+
+LEFT JOIN activity a
+    ON a.customer_unique_id = cm.customer_unique_id
+   AND a.activity_month = (
+        pg.cohort_month
+        + (pg.month_number * INTERVAL '1 month')
+   )::date
+
 GROUP BY
-    ca.cohort_month,
-    cs.cohort_customers,
-    ca.month_number
-ORDER BY
-    ca.cohort_month,
-    ca.month_number;
+    pg.cohort_month,
+    pg.cohort_customers,
+    pg.month_number,
+    pg.last_complete_activity_month;
 
--- =====================================================================
--- 3b. PIVOTED RETENTION TABLE
--- Months 1, 2, 3 and 6
--- =====================================================================
 
-WITH cohort AS (
-    SELECT customer_unique_id, cohort_month
-    FROM stg.customer_first_order
-    WHERE cohort_month BETWEEN DATE '2017-01-01' AND DATE '2018-06-01'
-),
+ANALYZE stg.cohort_retention;
 
-activity AS (
-    SELECT DISTINCT
-        customer_unique_id,
-        purchase_month AS activity_month
-    FROM stg.orders
-),
 
-ca AS (
-    SELECT
-        c.cohort_month,
-        c.customer_unique_id,
-        (
-            (EXTRACT(YEAR FROM a.activity_month)
-             - EXTRACT(YEAR FROM c.cohort_month)) * 12
-            +
-            (EXTRACT(MONTH FROM a.activity_month)
-             - EXTRACT(MONTH FROM c.cohort_month))
-        )::int AS m
-    FROM cohort c
-    JOIN activity a USING (customer_unique_id)
-),
-
-agg AS (
-    SELECT
-        cohort_month,
-        COUNT(DISTINCT customer_unique_id)
-            FILTER (WHERE m = 0) AS size,
-
-        COUNT(DISTINCT customer_unique_id)
-            FILTER (WHERE m = 1) AS c1,
-
-        COUNT(DISTINCT customer_unique_id)
-            FILTER (WHERE m = 2) AS c2,
-
-        COUNT(DISTINCT customer_unique_id)
-            FILTER (WHERE m = 3) AS c3,
-
-        COUNT(DISTINCT customer_unique_id)
-            FILTER (WHERE m = 6) AS c6
-
-    FROM ca
-    GROUP BY cohort_month
-)
+-- 3A RESULT: LONG FORMAT
+-- Export this first result grid as CSV for the README heatmap and chart.
 
 SELECT
     cohort_month,
-    size,
+    cohort_customers,
+    month_number,
+    active_customers,
+    retention_pct,
+    last_complete_activity_month
+FROM stg.cohort_retention
+ORDER BY cohort_month, month_number;
 
-    CASE
-        WHEN cohort_month + INTERVAL '1 month'
-             <= DATE '2018-08-01'
-        THEN ROUND(100.0 * c1 / size, 2)
-    END AS m1,
 
-    CASE
-        WHEN cohort_month + INTERVAL '2 months'
-             <= DATE '2018-08-01'
-        THEN ROUND(100.0 * c2 / size, 2)
-    END AS m2,
+-- 3B. PIVOTED RETENTION TABLE
+-- NULL means the period is not fully observable; 0 means observed but no
+-- customer in that cohort returned during that month.
 
-    CASE
-        WHEN cohort_month + INTERVAL '3 months'
-             <= DATE '2018-08-01'
-        THEN ROUND(100.0 * c3 / size, 2)
-    END AS m3,
+SELECT
+    cohort_month,
+    MAX(cohort_customers) AS cohort_customers,
 
-    CASE
-        WHEN cohort_month + INTERVAL '6 months'
-             <= DATE '2018-08-01'
-        THEN ROUND(100.0 * c6 / size, 2)
-    END AS m6
+    MAX(retention_pct) FILTER (WHERE month_number = 1) AS m1,
+    MAX(retention_pct) FILTER (WHERE month_number = 2) AS m2,
+    MAX(retention_pct) FILTER (WHERE month_number = 3) AS m3,
+    MAX(retention_pct) FILTER (WHERE month_number = 6) AS m6,
+    MAX(retention_pct) FILTER (WHERE month_number = 12) AS m12
 
-FROM agg
+FROM stg.cohort_retention
+
+GROUP BY cohort_month
 ORDER BY cohort_month;
 
--- =====================================================================
--- 3c. HEADLINE NUMBERS
--- How many customers ever come back?
--- =====================================================================
+
+-- 3C. HEADLINE NUMBERS
+-- How many customers ever come back for another eligible order?
 
 SELECT
     COUNT(*) AS customers,
 
     COUNT(*) FILTER (
-        WHERE orders >= 2
+        WHERE order_count >= 2
     ) AS repeat_customers,
 
     ROUND(
-        100.0 * COUNT(*) FILTER (WHERE orders >= 2)
-        / COUNT(*),
+        100.0 * COUNT(*) FILTER (WHERE order_count >= 2)
+        / NULLIF(COUNT(*), 0),
         2
     ) AS repeat_rate_pct
 
 FROM (
     SELECT
         customer_unique_id,
-        COUNT(*) AS orders
+        COUNT(*) AS order_count
     FROM stg.orders
     GROUP BY customer_unique_id
 ) t;
 
--- =====================================================================
--- 3d. TIME TO SECOND PURCHASE
--- Using the LEAD window function
--- =====================================================================
+
+-- 3D. TIME TO SECOND PURCHASE
+-- LEAD identifies the next eligible order for each customer.
 
 WITH ordered AS (
     SELECT
@@ -188,7 +187,7 @@ WITH ordered AS (
 
         LEAD(purchase_ts) OVER (
             PARTITION BY customer_unique_id
-            ORDER BY purchase_ts
+            ORDER BY purchase_ts, order_id
         ) AS next_ts
 
     FROM stg.orders
@@ -202,10 +201,27 @@ SELECT
         1
     ) AS avg_days_to_next_order,
 
-    PERCENTILE_CONT(0.5)
-        WITHIN GROUP (
-            ORDER BY EXTRACT(EPOCH FROM (next_ts - purchase_ts)) / 86400
-        ) AS median_days
+    ROUND(
+        (
+            PERCENTILE_CONT(0.5)
+            WITHIN GROUP (
+                ORDER BY EXTRACT(EPOCH FROM (next_ts - purchase_ts)) / 86400
+            )
+        )::numeric,
+        1
+    ) AS median_days
 
 FROM ordered
 WHERE next_ts IS NOT NULL;
+
+
+-- 3E. OBSERVATION-WINDOW CHECK
+-- Keep this result with your project notes so the censoring cutoff is clear.
+
+SELECT
+    MAX(purchase_ts) AS latest_purchase_timestamp,
+    (
+        DATE_TRUNC('month', MAX(purchase_ts))
+        - INTERVAL '1 month'
+    )::date AS last_complete_activity_month
+FROM stg.orders;
