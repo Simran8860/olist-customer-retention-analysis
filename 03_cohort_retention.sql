@@ -185,34 +185,40 @@ WITH ordered AS (
         customer_unique_id,
         purchase_ts,
 
+        ROW_NUMBER() OVER (
+            PARTITION BY customer_unique_id
+            ORDER BY purchase_ts, order_id
+        ) AS order_number,
+
         LEAD(purchase_ts) OVER (
             PARTITION BY customer_unique_id
             ORDER BY purchase_ts, order_id
         ) AS next_ts
 
     FROM stg.orders
+),
+
+first_to_second AS (
+    SELECT
+        customer_unique_id,
+        EXTRACT(EPOCH FROM (next_ts - purchase_ts)) / 86400
+            AS days_to_second_order
+    FROM ordered
+    WHERE order_number = 1
+      AND next_ts IS NOT NULL
 )
 
 SELECT
-    ROUND(
-        AVG(
-            EXTRACT(EPOCH FROM (next_ts - purchase_ts)) / 86400
-        )::numeric,
-        1
-    ) AS avg_days_to_next_order,
+    ROUND(AVG(days_to_second_order)::numeric, 1)
+        AS avg_days_to_second_order,
 
     ROUND(
-        (
-            PERCENTILE_CONT(0.5)
-            WITHIN GROUP (
-                ORDER BY EXTRACT(EPOCH FROM (next_ts - purchase_ts)) / 86400
-            )
-        )::numeric,
+        PERCENTILE_CONT(0.5)
+        WITHIN GROUP (ORDER BY days_to_second_order)::numeric,
         1
-    ) AS median_days
+    ) AS median_days_to_second_order
 
-FROM ordered
-WHERE next_ts IS NOT NULL;
+FROM first_to_second;
 
 
 -- 3E. OBSERVATION-WINDOW CHECK
