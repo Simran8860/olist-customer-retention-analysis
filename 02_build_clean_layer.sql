@@ -6,7 +6,9 @@
 -- ============================================================
 
 -- 1. Recreate staging schema
--- This does NOT delete or modify the raw schema.
+-- WARNING: this drops and recreates the ENTIRE stg schema using CASCADE.
+-- It does not delete raw source tables. Keep unrelated objects out of stg.
+-- This script must be rerun before downstream analysis scripts.
 
 DROP SCHEMA IF EXISTS stg CASCADE;
 CREATE SCHEMA stg;
@@ -63,6 +65,9 @@ SELECT
     )::date AS purchase_month,
     o.order_delivered_customer_date AS delivered_ts,
     o.order_estimated_delivery_date AS estimated_delivery_ts,
+    -- Check diagnostic 8 in 01_data_quality_checks.sql before changing
+    -- this rule. If estimated delivery timestamps are always midnight,
+    -- compare DATE values here to avoid flagging same-day deliveries as late.
     (
         o.order_delivered_customer_date >
         o.order_estimated_delivery_date
