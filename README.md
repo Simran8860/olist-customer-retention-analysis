@@ -20,7 +20,7 @@ Nearly all observed Olist customers place only one order. This project uses **Po
    - [4. First-Order Category and Retention](#4-first-order-product-category-and-retention)
    - [5. First-Order Value and Retention](#5-first-order-value-and-retention)
    - [6. Payment Type and Retention](#6-payment-type-and-retention)
-   - [7. Category-Level Observed LTV](#7-category-level-observed-customer-lifetime-value)
+   - [7. Category-Level Average Customer Revenue to Date](#7-category-level-average-customer-revenue-to-date)
 8. [Cohort Retention](#8-cohort-retention)
 9. [Overall Business Takeaways](#overall-business-takeaways)
 10. [Methodological Considerations and Limitations](#methodological-considerations-and-limitations)
@@ -178,7 +178,7 @@ Compares the **180-day repeat-purchase rate** by whether the customer's first or
 
 ![First-order delivery, review and value retention comparisons](images/retention_drivers.svg)
 
-**Finding:** customers whose first order was late returned at 2.83%, versus 3.18% for those whose first order was not late, a difference of **0.35 percentage points**. The observed not-late minus late difference is **+0.35 percentage points**. The updated `05_retention_drivers_and_clv.sql` computes the difference and its 95% confidence interval from unrounded group proportions; the README interval will be refreshed from that query before the result is treated as final.
+**Finding:** customers whose first order was late returned at 2.83%, versus 3.18% for those whose first order was not late, an observed difference of **0.35 percentage points**. The observed not-late minus late difference is **+0.35 percentage points**. The updated `05_retention_drivers_and_clv.sql` computes the difference and its 95% confidence interval from unrounded group proportions; the README interval will be refreshed from that query before the result is treated as final.
 
 **Implication:** delivery reliability may be worth investigating as part of a broader retention strategy. This comparison alone does not establish that late delivery *causes* lower retention; other factors may influence the result.
 
@@ -246,6 +246,8 @@ Customers are grouped by the **primary category** of their first order (the cate
 
 **Implication:** first product category may be useful for customer segmentation and retention experiments. Interpret carefully: customer counts vary considerably across categories, and category alone does not explain *why* customers return.
 
+**Statistical note:** the revised category query reports Wilson 95% intervals, returner counts and percentage-point differences versus the overall baseline. The category table above is from the earlier export and does not yet contain those refreshed columns. Twenty-four categories are examined, so individual highs and lows are exploratory; no multiple-comparison correction is applied.
+
 ---
 
 ### 5. First-Order Value and Retention
@@ -288,7 +290,7 @@ Customers are divided into four quartiles by first-order value.
 
 This is the average historical customer revenue observed in the extract for customers grouped by their first-order category. It is **not predictive LTV** and is not adjusted for acquisition date. Earlier cohorts have had more time to accumulate revenue, so category comparisons may reflect unequal observation windows.
 
-*Previously exported results; refresh the query before using these figures as final:*
+*Previous export shown for context only. The revised SQL Step 10 provides the preferred common-window repeat-revenue measure; refresh the SQL outputs before treating the older revenue-to-date figures as final.*
 
 | First-Order Category | Customers | Average Customer Revenue to Date (R$) | Average Orders to Date |
 |---|---:|---:|---:|
@@ -327,7 +329,7 @@ This is the average historical customer revenue observed in the extract for cust
 
 **Findings**
 
-- Musical instruments and small appliances have the highest average observed LTV.
+- Musical instruments and small appliances have the highest average customer revenue to date in this extract; this comparison is affected by unequal observation windows.
 - Office furniture and watches/gifts also show relatively high LTV.
 - Electronics, food, and telephony are among the lower-value categories.
 - Average order counts are close to one across all categories.
@@ -381,7 +383,7 @@ The following pooled rates are calculated as total active customers divided by t
 3. **High initial spending does not guarantee repeat purchasing.** The lowest first-order value quartile has a higher return rate than the highest.
 4. **The delivery comparison is inconclusive.** Late first orders have an observed 0.35 percentage-point lower return rate, but the direct confidence interval from the updated SQL must be checked; the previous approximate interval includes zero.
 5. **Review score and repeat purchasing show no simple linear relationship** in the observed results.
-6. **First-order category is a useful segmentation dimension.** Return rates and average observed LTV vary substantially.
+6. **First-order category is a useful segmentation dimension.** Return rates and average customer revenue to date vary, but category differences are exploratory and revenue-to-date is not maturity-adjusted.
 7. **Payment-type differences are relatively small.** Voucher users show the highest return rate, but this is an association, not evidence of causation.
 
 **The key opportunity** is not simply acquiring more customers, but retaining valuable ones and converting one-time buyers into repeat purchasers.
@@ -424,7 +426,7 @@ The updated `02_build_clean_layer.sql` reports how many status-eligible orders a
 - RFM segmentation
 - Views and materialized views
 - Data validation and reconciliation
-- Retention-rate and observed LTV calculations
+- Retention-rate calculations, Wilson score intervals and observed customer revenue calculations
 
 ---
 
@@ -438,7 +440,7 @@ olist-customer-analytics-sql/
 ├── 02_build_clean_layer.sql         # Build stg views / materialized views
 ├── 03_cohort_retention.sql          # Customer cohorts and repeat purchasing
 ├── 04_rfm_segmentation.sql          # RFM scoring and segments
-├── 05_retention_drivers_and_clv.sql # Retention drivers and observed LTV
+├── 05_retention_drivers_and_clv.sql # Retention drivers and observed/repeat revenue
 │
 ├── images/
 │   ├── rfm_segments.png
@@ -463,6 +465,14 @@ olist-customer-analytics-sql/
 8. Run `05_retention_drivers_and_clv.sql`.
 
 > Run the scripts **in numerical order**; later scripts depend on objects created by earlier ones.
+
+---
+
+## Additional SQL outputs to report after refresh
+
+The SQL also includes a state-level 180-day return-rate query (`05`, Step 6), a first-to-second purchase interval query (`03`, Step 3E), a repeat-order timing sensitivity check (`03`, Step 3D), and an average post-first-order revenue query using a common 180-day window (`05`, Step 10).
+
+These results are not yet summarized here. Refresh the scripts and capture the result grids before adding numerical claims or sizing retention opportunities.
 
 ---
 
