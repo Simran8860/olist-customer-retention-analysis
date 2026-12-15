@@ -257,7 +257,7 @@ WITH category_stats AS (
         first_category,
         COUNT(*) AS customers,
         COUNT(*) FILTER (WHERE returned_180d) AS repeat_customers,
-        COUNT(*) FILTER (WHERE returned_180d)::numeric
+        (COUNT(*) FILTER (WHERE returned_180d))::numeric
             / NULLIF(COUNT(*), 0) AS p
     FROM stg.first_order_outcomes
     GROUP BY first_category
@@ -342,7 +342,7 @@ FROM (
     SELECT
         *,
         NTILE(4) OVER (
-            ORDER BY first_order_value
+            ORDER BY first_order_value, customer_unique_id
         ) AS quartile
 
     FROM stg.first_order_outcomes
