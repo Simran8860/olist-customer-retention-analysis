@@ -56,7 +56,7 @@ This project goes beyond basic sales reporting. It analyses **customers**, not o
 | 6 | **First-order category is a useful segmentation dimension, with sample-size caveats.** | Among categories with **2,000+ customers**: **5.11%** (bed_bath_table, n=5,562) to **1.31%** (cool_stuff, n=2,667) |
 | 7 | **Payment-type differences are small.** | Voucher **3.76%** vs. Debit Card **2.67%** |
 
-> All results are **associations**, not causal claims. The delivery confidence interval is an approximate normal interval calculated from displayed rounded rates and counts. See [Limitations](#methodological-considerations-and-limitations).
+> All results are **associations**, not causal claims. The previous delivery confidence interval was an approximate normal interval calculated from displayed rounded rates and counts; it is superseded by the corrected date-level delivery flag and direct unrounded SQL interval. See [Limitations](#methodological-considerations-and-limitations).
 
 ---
 
@@ -184,7 +184,7 @@ Compares the **180-day repeat-purchase rate** by whether the customer's first or
 
 ![First-order delivery, review and value retention comparisons](images/retention_drivers.svg)
 
-**Finding:** customers whose first order was late returned at 2.83%, versus 3.18% for those whose first order was not late, an observed difference of **0.35 percentage points**. The observed not-late minus late difference is **+0.35 percentage points**. The updated `05_retention_drivers_and_clv.sql` computes the difference and its 95% confidence interval from unrounded group proportions; the README interval will be refreshed from that query before the result is treated as final.
+**Previous-run finding (not final):** the old timestamp comparison showed 2.83% for late deliveries and 3.18% for non-late deliveries. Because every estimated delivery timestamp is at midnight, the late-delivery flag has now been corrected to compare calendar dates. These old rates and their confidence interval are superseded; rerun the updated SQL before interpreting the delivery relationship.
 
 **Implication:** delivery reliability may be worth investigating as part of a broader retention strategy. This comparison alone does not establish that late delivery *causes* lower retention; other factors may influence the result.
 
@@ -387,7 +387,7 @@ The following pooled rates are calculated as total active customers divided by t
 1. **Revenue is concentrated among high-value segments.** At-Risk Big Spenders account for 40.53% of the revenue in the RFM output despite being 17.24% of customers.
 2. **One-time purchasing is a major retention challenge.** Lost One-Timers form the largest RFM segment at 37.13%.
 3. **High initial spending does not guarantee repeat purchasing.** The lowest first-order value quartile has a higher return rate than the highest.
-4. **The delivery comparison is inconclusive.** Late first orders have an observed 0.35 percentage-point lower return rate, but the direct confidence interval from the updated SQL must be checked; the previous approximate interval includes zero.
+4. **Delivery comparison pending refresh.** The previous 0.35 percentage-point gap used an incorrect full-timestamp flag for a date-only estimated-delivery field; the corrected result must be rerun before drawing a conclusion.
 5. **Review score and repeat purchasing show no simple linear relationship** in the observed results.
 6. **First-order category is a useful segmentation dimension.** Return rates and average customer revenue to date vary, but category differences are exploratory and revenue-to-date is not maturity-adjusted.
 7. **Payment-type differences are relatively small.** Voucher users show the highest return rate, but this is an association, not evidence of causation.
