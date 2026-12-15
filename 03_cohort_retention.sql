@@ -209,7 +209,11 @@ first_second AS (
       AND second_purchase_ts IS NOT NULL
 )
 SELECT
+    (SELECT COUNT(DISTINCT customer_unique_id) FROM stg.orders) AS customers,
     COUNT(*) AS repeat_customers,
+    ROUND(100.0 * COUNT(*) / NULLIF(
+        (SELECT COUNT(DISTINCT customer_unique_id) FROM stg.orders), 0
+    ), 2) AS raw_repeat_rate_pct,
     COUNT(*) FILTER (
         WHERE second_purchase_ts - first_purchase_ts < INTERVAL '24 hours'
     ) AS second_order_within_24h,
@@ -222,7 +226,9 @@ SELECT
     ROUND(
         100.0 * COUNT(*) FILTER (
             WHERE second_purchase_ts - first_purchase_ts >= INTERVAL '24 hours'
-        ) / NULLIF(COUNT(*), 0),
+        ) / NULLIF(
+            (SELECT COUNT(DISTINCT customer_unique_id) FROM stg.orders), 0
+        ),
         2
     ) AS repeat_rate_after_24h_pct
 FROM first_second;
