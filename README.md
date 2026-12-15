@@ -244,7 +244,7 @@ Customers are grouped by the **primary category** of their first order (the cate
 - Fashion bags and accessories had the highest *displayed* rate (5.52%), but its sample is 1,196 customers. It is excluded from the chart's 2,000-customer comparison.
 - Among categories with at least 2,000 customers, bed_bath_table is highest (5.11%, n=5,562) and cool_stuff is lowest (1.31%, n=2,667). Telephony is 2.14% (n=2,704), not the lowest large-sample category.
 - Furniture decor followed bed_bath_table at 4.74% among the larger categories.
-- Musical instruments had a 1.19% displayed rate, but only 336 customers; this is a small-sample result and is not used as the low-end category headline.
+- Musical instruments had a 1.19% displayed rate, but only 336 customers (approximately four repeaters); this is a small-sample result. The refreshed Wilson interval is needed to communicate its uncertainty.
 
 **Implication:** first product category may be useful for customer segmentation and retention experiments. Interpret carefully: customer counts vary considerably across categories, and category alone does not explain *why* customers return.
 
@@ -472,9 +472,9 @@ olist-customer-analytics-sql/
 
 ## Additional SQL outputs to report after refresh
 
-The SQL also includes a state-level 180-day return-rate query (`05`, Step 6), a first-to-second purchase interval query (`03`, Step 3E), repeat-order timing sensitivity checks on both the full cohort (`03`, Step 3D) and the mature 180-day population (`05`, Step 2B), and an average post-first-order revenue query using a common 180-day window (`05`, Step 10).
+The SQL also includes a state-level 180-day return-rate query (`05`, Step 6), a first-to-second purchase interval query (`03`, Step 3E), repeat-order timing sensitivity checks on both the full customer population (`03`, Step 3D) and the mature 180-day population (`05`, Step 2B), a common-window post-first-order revenue query (`05`, Step 10), and an illustrative reactivation scenario (`05`, Step 11).
 
-These results are not yet summarized here. Refresh the scripts and capture the result grids before adding numerical claims or sizing retention opportunities.
+These results are not yet summarized here. Refresh the scripts and capture the result grids before adding numerical claims or sizing retention opportunities. The Step 11 scenarios use overall mature-returner repeat revenue as a proxy; they are gross-revenue scenarios, not forecasts, and exclude campaign costs and margin.
 
 ---
 
