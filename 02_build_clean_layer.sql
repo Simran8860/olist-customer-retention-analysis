@@ -41,7 +41,7 @@ FROM (
         review_score,
         ROW_NUMBER() OVER (
             PARTITION BY order_id
-            ORDER BY review_answer_timestamp DESC NULLS LAST, review_id DESC NULLS LAST
+            ORDER BY review_answer_timestamp DESC NULLS LAST, review_id DESC NULLS LAST, review_score DESC NULLS LAST
         ) AS rn
     FROM raw.order_reviews
 ) r
