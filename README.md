@@ -23,10 +23,12 @@ Nearly all observed Olist customers place only one order. This project uses **Po
    - [7. Category-Level Average Customer Revenue to Date](#7-category-level-average-customer-revenue-to-date)
 8. [Cohort Retention](#8-cohort-retention)
 9. [Overall Business Takeaways](#overall-business-takeaways)
-10. [Methodological Considerations and Limitations](#methodological-considerations-and-limitations)
-11. [SQL Concepts Demonstrated](#sql-concepts-demonstrated)
-12. [Repository Structure](#repository-structure)
-13. [How to Run](#how-to-run)
+10. [Data Quality and Reconciliation](#data-quality-and-reconciliation)
+11. [Methodological Considerations and Limitations](#methodological-considerations-and-limitations)
+12. [SQL Concepts Demonstrated](#sql-concepts-demonstrated)
+13. [Repository Structure](#repository-structure)
+14. [How to Run](#how-to-run)
+15. [Additional SQL Outputs](#additional-sql-outputs-to-report-after-refresh)
 
 ---
 
@@ -470,7 +472,7 @@ olist-customer-analytics-sql/
 
 ## Additional SQL outputs to report after refresh
 
-The SQL also includes a state-level 180-day return-rate query (`05`, Step 6), a first-to-second purchase interval query (`03`, Step 3E), a repeat-order timing sensitivity check (`03`, Step 3D), and an average post-first-order revenue query using a common 180-day window (`05`, Step 10).
+The SQL also includes a state-level 180-day return-rate query (`05`, Step 6), a first-to-second purchase interval query (`03`, Step 3E), repeat-order timing sensitivity checks on both the full cohort (`03`, Step 3D) and the mature 180-day population (`05`, Step 2B), and an average post-first-order revenue query using a common 180-day window (`05`, Step 10).
 
 These results are not yet summarized here. Refresh the scripts and capture the result grids before adding numerical claims or sizing retention opportunities.
 
