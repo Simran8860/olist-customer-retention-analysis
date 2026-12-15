@@ -248,7 +248,7 @@ RFM scores customers on recency, frequency, and monetary value. Approximately 97
 
 ![RFM segment customer share compared with share of gross order value](images/rfm_segments.svg)
 
-Average customer spend is the mean total gross order value per customer. Average order value is total gross order value divided by total orders; the two measures differ for repeater segments.
+Average customer spend is the mean total gross order value per customer. Average order value is total gross order value divided by total orders; the two measures differ for repeater segments. Percentage shares may differ slightly from 100% when the displayed segment rows are added because each share is rounded to two decimal places.
 
 #### RFM quartile validation
 
