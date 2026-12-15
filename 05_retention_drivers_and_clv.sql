@@ -97,7 +97,7 @@ SELECT
 FROM stg.first_order_outcomes;
 
 
--- Repeat-order timing sensitivity on the SAME mature 180-day population.
+-- STEP 2B: REPEAT-ORDER TIMING SENSITIVITY ON THE MATURE 180-DAY POPULATION.
 -- The raw 180-day outcome counts any second eligible order within 180 days.
 -- This companion result identifies customers whose first second order was
 -- within 24 hours; the adjusted rate excludes those near-immediate orders.
