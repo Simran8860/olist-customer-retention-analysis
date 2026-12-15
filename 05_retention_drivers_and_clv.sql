@@ -523,3 +523,62 @@ FROM customer_repeat_revenue
 GROUP BY first_category
 HAVING COUNT(*) >= 300
 ORDER BY avg_repeat_revenue_per_customer_180d DESC;
+
+
+-- STEP 11: ILLUSTRATIVE REACTIVATION SCENARIO FOR AT-RISK BIG SPENDERS
+-- The RFM "At-Risk Big Spenders" segment consists of one-order customers
+-- with top-quartile monetary value. The scenario applies hypothetical
+-- 1%, 3% and 5% 180-day reactivation uplifts to the MATURE subset of this
+-- segment. The revenue proxy is average 180-day repeat revenue per returner
+-- across all mature customers, not an observed segment-specific outcome.
+-- This is gross revenue scenario sizing only: it excludes margin, discounts,
+-- contactability, campaign costs and causal treatment effects.
+
+WITH mature_customers AS (
+    SELECT
+        fo.customer_unique_id,
+        fo.first_category,
+        f.first_order_ts
+    FROM stg.first_order_outcomes fo
+    JOIN stg.customer_first_order f USING (customer_unique_id)
+),
+customer_repeat_revenue AS (
+    SELECT
+        m.customer_unique_id,
+        COALESCE(SUM(r.order_value), 0) AS repeat_revenue_180d
+    FROM mature_customers m
+    LEFT JOIN stg.orders r
+        ON r.customer_unique_id = m.customer_unique_id
+       AND r.purchase_ts > m.first_order_ts
+       AND r.purchase_ts <= m.first_order_ts + INTERVAL '180 days'
+    GROUP BY m.customer_unique_id
+),
+at_risk AS (
+    SELECT COUNT(*) AS mature_at_risk_customers
+    FROM mature_customers m
+    JOIN stg.customer_rfm r USING (customer_unique_id)
+    WHERE r.segment = 'At-Risk Big Spenders'
+),
+benchmark AS (
+    SELECT
+        AVG(repeat_revenue_180d) FILTER (
+            WHERE repeat_revenue_180d > 0
+        ) AS avg_repeat_revenue_per_returner
+    FROM customer_repeat_revenue
+)
+SELECT
+    a.mature_at_risk_customers,
+    s.uplift_pct,
+    CEIL(a.mature_at_risk_customers * s.uplift_pct / 100.0)
+        AS illustrative_incremental_returners,
+    ROUND(b.avg_repeat_revenue_per_returner, 2)
+        AS benchmark_avg_repeat_revenue_per_returner,
+    ROUND(
+        CEIL(a.mature_at_risk_customers * s.uplift_pct / 100.0)
+        * b.avg_repeat_revenue_per_returner,
+        2
+    ) AS illustrative_gross_repeat_revenue_brl
+FROM at_risk a
+CROSS JOIN benchmark b
+CROSS JOIN (VALUES (1.0), (3.0), (5.0)) AS s(uplift_pct)
+ORDER BY s.uplift_pct;
