@@ -1,71 +1,97 @@
-
 -- =====================================================================
 -- 01_data_quality_checks.sql
--- Goal: Find out what is wrong with the data BEFORE analysing it.
+-- Profile all seven raw tables before analytical transformations.
+-- Run after importing the seven source CSVs.
+-- These are diagnostic queries: inspect the outputs before proceeding.
 -- =====================================================================
 
--- 1. Row counts per table
-SELECT 'customers' AS tbl, COUNT(*) FROM raw.customers
-UNION ALL SELECT 'orders',         COUNT(*) FROM raw.orders
-UNION ALL SELECT 'order_items',    COUNT(*) FROM raw.order_items
+-- 1. Row counts for all seven source tables
+SELECT 'customers' AS tbl, COUNT(*) AS row_count FROM raw.customers
+UNION ALL SELECT 'orders', COUNT(*) FROM raw.orders
+UNION ALL SELECT 'order_items', COUNT(*) FROM raw.order_items
 UNION ALL SELECT 'order_payments', COUNT(*) FROM raw.order_payments
-UNION ALL SELECT 'order_reviews',  COUNT(*) FROM raw.order_reviews;
+UNION ALL SELECT 'order_reviews', COUNT(*) FROM raw.order_reviews
+UNION ALL SELECT 'products', COUNT(*) FROM raw.products
+UNION ALL SELECT 'category_translation', COUNT(*) FROM raw.category_translation
+ORDER BY tbl;
 
 -- 2. customer_id vs customer_unique_id
--- Important: These are NOT the same thing.
-SELECT COUNT(DISTINCT customer_id) AS distinct_customer_ids,
-       COUNT(DISTINCT customer_unique_id) AS distinct_real_customers
+SELECT
+    COUNT(DISTINCT customer_id) AS distinct_customer_ids,
+    COUNT(DISTINCT customer_unique_id) AS distinct_real_customers
 FROM raw.customers;
 
 -- 3. Order status distribution
-SELECT order_status,
-       COUNT(*) AS orders,
-       ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 2) AS pct
+SELECT
+    order_status,
+    COUNT(*) AS orders,
+    ROUND(100.0 * COUNT(*) / NULLIF(SUM(COUNT(*)) OVER (), 0), 2) AS pct
 FROM raw.orders
 GROUP BY order_status
 ORDER BY orders DESC;
 
--- 4. Orders per month
-SELECT DATE_TRUNC('month', order_purchase_timestamp)::date AS month,
-       COUNT(*) AS orders
+-- 4. Orders by purchase month
+SELECT
+    DATE_TRUNC('month', order_purchase_timestamp)::date AS month,
+    COUNT(*) AS orders
 FROM raw.orders
 GROUP BY 1
 ORDER BY 1;
 
--- 5. Orders with no line items
-SELECT o.order_status, COUNT(*) AS orders_without_items
-FROM raw.orders o
-LEFT JOIN raw.order_items i ON i.order_id = o.order_id
-WHERE i.order_id IS NULL
-GROUP BY o.order_status;
-
--- 6. Illogical timestamps
+-- 5. Orders without line items, by status
 SELECT
-  COUNT(*) FILTER (
-      WHERE order_delivered_customer_date < order_purchase_timestamp
-  ) AS delivered_before_purchase,
+    o.order_status,
+    COUNT(*) AS orders_without_items
+FROM raw.orders o
+WHERE NOT EXISTS (
+    SELECT 1 FROM raw.order_items i WHERE i.order_id = o.order_id
+)
+GROUP BY o.order_status
+ORDER BY orders_without_items DESC;
 
-  COUNT(*) FILTER (
-      WHERE order_approved_at < order_purchase_timestamp
-  ) AS approved_before_purchase,
+-- 6. Customer/order referential integrity and missing fields
+SELECT
+    COUNT(*) FILTER (WHERE c.customer_id IS NULL) AS orders_without_customer_match,
+    COUNT(*) FILTER (WHERE o.order_purchase_timestamp IS NULL) AS orders_without_purchase_timestamp,
+    COUNT(*) FILTER (WHERE o.order_status IS NULL) AS orders_without_status
+FROM raw.orders o
+LEFT JOIN raw.customers c ON c.customer_id = o.customer_id;
 
-  COUNT(*) FILTER (
-      WHERE order_status = 'delivered'
-      AND order_delivered_customer_date IS NULL
-  ) AS delivered_but_no_date
+-- 7. Illogical timestamps and missing estimated dates
+SELECT
+    COUNT(*) FILTER (WHERE order_delivered_customer_date < order_purchase_timestamp) AS delivered_before_purchase,
+    COUNT(*) FILTER (WHERE order_approved_at < order_purchase_timestamp) AS approved_before_purchase,
+    COUNT(*) FILTER (
+        WHERE order_status = 'delivered'
+          AND order_delivered_customer_date IS NULL
+    ) AS delivered_but_no_date,
+    COUNT(*) FILTER (WHERE order_estimated_delivery_date IS NULL) AS missing_estimated_delivery_date
 FROM raw.orders;
 
+-- 8. Estimated-delivery timestamp diagnostic.
+-- If the estimated timestamp is always midnight, compare dates rather than
+-- timestamps when deriving delivered_late in 02_build_clean_layer.sql.
+SELECT
+    COUNT(*) AS orders_with_estimated_delivery_date,
+    COUNT(*) FILTER (
+        WHERE order_estimated_delivery_date::time = TIME '00:00:00'
+    ) AS estimated_delivery_at_midnight,
+    COUNT(*) FILTER (
+        WHERE order_estimated_delivery_date::time <> TIME '00:00:00'
+    ) AS estimated_delivery_with_time_component
+FROM raw.orders
+WHERE order_estimated_delivery_date IS NOT NULL;
 
--- 7. Duplicate review_ids
+-- 9. Duplicate review IDs and multiple reviews per order
 SELECT COUNT(*) AS duplicated_review_ids
 FROM (
     SELECT review_id
     FROM raw.order_reviews
+    WHERE review_id IS NOT NULL
     GROUP BY review_id
     HAVING COUNT(*) > 1
 ) d;
 
--- 8. Orders with more than one review
 SELECT COUNT(*) AS orders_with_multiple_reviews
 FROM (
     SELECT order_id
@@ -74,7 +100,7 @@ FROM (
     HAVING COUNT(*) > 1
 ) d;
 
--- 9. Payments vs items reconciliation
+-- 10. Payments vs item value. FULL OUTER JOIN retains unmatched orders.
 WITH items AS (
     SELECT order_id, SUM(price + freight_value) AS items_total
     FROM raw.order_items
@@ -84,23 +110,59 @@ pay AS (
     SELECT order_id, SUM(payment_value) AS paid_total
     FROM raw.order_payments
     GROUP BY order_id
+),
+recon AS (
+    SELECT
+        COALESCE(i.order_id, p.order_id) AS order_id,
+        i.items_total,
+        p.paid_total
+    FROM items i
+    FULL OUTER JOIN pay p USING (order_id)
 )
-SELECT COUNT(*) AS orders_compared,
-       COUNT(*) FILTER (
-           WHERE ABS(i.items_total - p.paid_total) > 1
-       ) AS mismatched_over_1_brl
-FROM items i
-JOIN pay p USING (order_id);
+SELECT
+    COUNT(*) AS order_ids_in_either_table,
+    COUNT(*) FILTER (WHERE items_total IS NULL) AS orders_with_payment_but_no_items,
+    COUNT(*) FILTER (WHERE paid_total IS NULL) AS orders_with_items_but_no_payment,
+    COUNT(*) FILTER (
+        WHERE items_total IS NOT NULL
+          AND paid_total IS NOT NULL
+          AND ABS(items_total - paid_total) > 1
+    ) AS mismatched_over_1_brl,
+    ROUND(AVG(ABS(items_total - paid_total)) FILTER (
+        WHERE items_total IS NOT NULL AND paid_total IS NOT NULL
+    ), 2) AS avg_absolute_difference_brl
+FROM recon;
 
--- 10. Products with missing category
-SELECT COUNT(*) AS products_missing_category
-FROM raw.products
-WHERE product_category_name IS NULL;
+-- 11. Item price and freight quality
+SELECT
+    COUNT(*) AS item_rows,
+    COUNT(*) FILTER (WHERE price IS NULL) AS null_prices,
+    COUNT(*) FILTER (WHERE price <= 0) AS nonpositive_prices,
+    COUNT(*) FILTER (WHERE freight_value IS NULL) AS null_freight,
+    COUNT(*) FILTER (WHERE freight_value < 0) AS negative_freight
+FROM raw.order_items;
 
--- 11. Categories with no English translation
-SELECT DISTINCT p.product_category_name
+-- 12. Products with missing or untranslated categories
+SELECT
+    COUNT(*) FILTER (WHERE p.product_category_name IS NULL) AS products_missing_category,
+    COUNT(*) FILTER (
+        WHERE p.product_category_name IS NOT NULL
+          AND t.product_category_name IS NULL
+    ) AS products_without_translation_row,
+    COUNT(*) FILTER (
+        WHERE p.product_category_name IS NOT NULL
+          AND t.product_category_name IS NOT NULL
+          AND t.product_category_name_english IS NULL
+    ) AS products_with_null_english_translation
 FROM raw.products p
 LEFT JOIN raw.category_translation t
-USING (product_category_name)
-WHERE p.product_category_name IS NOT NULL
-  AND t.product_category_name IS NULL;
+    ON t.product_category_name = p.product_category_name;
+
+-- 13. Duplicate order-item keys (should be zero if the declared PK was enforced)
+SELECT COUNT(*) AS duplicated_order_item_keys
+FROM (
+    SELECT order_id, order_item_id
+    FROM raw.order_items
+    GROUP BY order_id, order_item_id
+    HAVING COUNT(*) > 1
+) d;
