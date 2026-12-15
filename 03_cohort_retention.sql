@@ -185,10 +185,10 @@ ORDER BY month_number;
 -- 3C. HEADLINE REPEAT RATE, UNDER TWO DEFINITIONS
 --   any_gap    : the customer has at least one later eligible order.
 --   at_least_1d: the customer has a later order placed >= 24h after the
---                first one. This excludes split carts / same-session orders
---                that are not genuine returns.
--- Report both; the gap between them shows how much "repeat" behaviour is
--- really same-session ordering.
+--                first one. The cutoff is a sensitivity definition; the
+--                data cannot tell whether shorter gaps are split carts or
+--                distinct purchase occasions.
+-- Report both; the gap shows how sensitive the headline is to this cutoff.
 
 WITH later AS (
     SELECT
@@ -259,7 +259,7 @@ FROM stg.first_to_second_gap;
 -- 3D-2. Distribution of the gap
 SELECT
     CASE
-        WHEN days_to_second_order < 1   THEN '0: same session (< 24h)'
+        WHEN days_to_second_order < 1   THEN '0: under 24 hours'
         WHEN days_to_second_order < 8   THEN '1: 1-7 days'
         WHEN days_to_second_order < 31  THEN '2: 8-30 days'
         WHEN days_to_second_order < 91  THEN '3: 31-90 days'
