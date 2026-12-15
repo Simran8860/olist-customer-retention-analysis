@@ -97,6 +97,60 @@ SELECT
 FROM stg.first_order_outcomes;
 
 
+-- Repeat-order timing sensitivity on the SAME mature 180-day population.
+-- The raw 180-day outcome counts any second eligible order within 180 days.
+-- This companion result identifies customers whose first second order was
+-- within 24 hours; the adjusted rate excludes those near-immediate orders.
+
+WITH ranked_orders AS (
+    SELECT
+        customer_unique_id,
+        purchase_ts,
+        ROW_NUMBER() OVER (
+            PARTITION BY customer_unique_id
+            ORDER BY purchase_ts, order_id
+        ) AS rn,
+        LEAD(purchase_ts) OVER (
+            PARTITION BY customer_unique_id
+            ORDER BY purchase_ts, order_id
+        ) AS second_purchase_ts
+    FROM stg.orders
+),
+second_order_gap AS (
+    SELECT
+        customer_unique_id,
+        purchase_ts AS first_purchase_ts,
+        second_purchase_ts
+    FROM ranked_orders
+    WHERE rn = 1
+      AND second_purchase_ts IS NOT NULL
+),
+mature_population AS (
+    SELECT customer_unique_id, returned_180d
+    FROM stg.first_order_outcomes
+)
+SELECT
+    COUNT(*) AS mature_customers,
+    COUNT(*) FILTER (WHERE m.returned_180d) AS raw_180d_repeat_customers,
+    COUNT(*) FILTER (
+        WHERE m.returned_180d
+          AND g.second_purchase_ts - g.first_purchase_ts < INTERVAL '24 hours'
+    ) AS 180d_repeat_customers_with_second_order_within_24h,
+    COUNT(*) FILTER (
+        WHERE m.returned_180d
+          AND g.second_purchase_ts - g.first_purchase_ts >= INTERVAL '24 hours'
+    ) AS adjusted_180d_repeat_customers,
+    ROUND(
+        100.0 * COUNT(*) FILTER (
+            WHERE m.returned_180d
+              AND g.second_purchase_ts - g.first_purchase_ts >= INTERVAL '24 hours'
+        ) / NULLIF(COUNT(*), 0),
+        2
+    ) AS adjusted_180d_repeat_rate_pct
+FROM mature_population m
+LEFT JOIN second_order_gap g USING (customer_unique_id);
+
+
 -- =====================================================================
 -- STEP 3: DOES A LATE FIRST DELIVERY HURT REPEAT PURCHASE?
 -- =====================================================================
