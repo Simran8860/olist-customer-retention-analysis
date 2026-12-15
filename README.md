@@ -176,7 +176,7 @@ Compares the **180-day repeat-purchase rate** by whether the customer's first or
 | No | 52,240 | 3.18% |
 | Yes | 4,693 | 2.83% |
 
-![First-order delivery, review and value retention comparisons](images/retention_drivers.png)
+![First-order delivery, review and value retention comparisons](images/retention_drivers.svg)
 
 **Finding:** customers whose first order was late returned at 2.83%, versus 3.18% for those whose first order was not late, a difference of **0.35 percentage points**. The not-late minus late difference is approximately **+0.35 percentage points**, with an approximate 95% normal confidence interval of **−0.15 to +0.85 percentage points**. Because this interval includes zero, the data do not establish a clear difference.
 
@@ -235,7 +235,7 @@ Customers are grouped by the **primary category** of their first order (the cate
 | cool_stuff | 2,667 | 1.31% |
 | musical_instruments | 336 | 1.19% |
 
-![First-order category return rate for categories with at least 2,000 customers](images/category_return_rate.png)
+![First-order category return rate for categories with at least 2,000 customers](images/category_return_rate.svg)
 
 **Findings**
 
