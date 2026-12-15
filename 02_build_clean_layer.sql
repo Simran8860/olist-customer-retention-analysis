@@ -85,10 +85,6 @@ SELECT
         o.order_delivered_customer_date::date
         - o.order_estimated_delivery_date::date
     )                                             AS delivery_delay_days,
-    (
-        o.order_delivered_customer_date::date
-        - o.order_estimated_delivery_date::date
-    )                                             AS delivery_delay_days,
     r.order_value,
     r.items,
     rv.review_score
