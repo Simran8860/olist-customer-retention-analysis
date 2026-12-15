@@ -64,7 +64,7 @@ The Olist core dataset does not contain a reliable acquisition-channel field. Th
 | Category comparison | Four categories passed the conservative higher-than-rest screen; one category passed the lower-than-rest screen. This is an approximate family-wise screen, not an exact adjusted p-value |
 | First-order value | Q1 return rate **3.37%** vs Q4 **2.95%**; Q1−Q4 difference **+0.41 pp**, approximate 95% CI **+0.01 to +0.82 pp**. This is a small, borderline, unadjusted comparison |
 | Common-window value | Highest average 180-day value under the 24-hour definition: small appliances **R$338.47** and musical instruments **R$337.37** |
-| Reactivation illustration | 1%, 3%, and 5% hypothetical reactivation of the mature At-Risk Big Spender subset correspond to approximately **R$21.1K**, **R$63.4K**, and **R$105.6K** in illustrative incremental gross order value—not profit, forecast, or ROI |
+| Reactivation illustration | 1%, 3%, and 5% hypothetical reactivation of the mature At-Risk Big Spender subset correspond to approximately **R$21.1K**, **R$63.4K**, and **R$105.6K** in illustrative incremental gross order value, not profit, forecast, or ROI |
 
 All monetary amounts are Brazilian reais (R$). Order value is item price plus freight (gross order value / GMV), not Olist's net revenue. All retention-driver findings are observational associations, not causal effects.
 
@@ -371,10 +371,10 @@ Mature customers were divided into four quartiles by first-order gross order val
 
 | Quartile | First-order value range | Customers | Returners | 180-day return rate | Wilson 95% CI |
 |---:|---:|---:|---:|---:|---:|
-| Q1 — Lowest | R$10.07–R$61.64 | 14,524 | 489 | **3.37%** | 3.09%–3.67% |
+| Q1 (Lowest) | R$10.07–R$61.64 | 14,524 | 489 | **3.37%** | 3.09%–3.67% |
 | Q2 | R$61.64–R$104.19 | 14,523 | 474 | 3.26% | 2.99%–3.57% |
 | Q3 | R$104.19–R$175.32 | 14,523 | 440 | 3.03% | 2.76%–3.32% |
-| Q4 — Highest | R$175.32–R$13,664.08 | 14,523 | 429 | **2.95%** | 2.69%–3.24% |
+| Q4 (Highest) | R$175.32–R$13,664.08 | 14,523 | 429 | **2.95%** | 2.69%–3.24% |
 
 The direct Q1-minus-Q4 comparison is **+0.41 percentage points**, with an approximate 95% confidence interval of **+0.01 to +0.82 percentage points** and a z-score of **2.01**.
 
@@ -394,7 +394,7 @@ The primary payment type for the first order is selected as the payment record w
 | Boleto | 12,149 | 381 | 3.14% | 2.84%–3.46% |
 | Credit card | 43,456 | 1,364 | 3.14% | 2.98%–3.31% |
 | Debit card | 599 | 16 | 2.67% | 1.65%–4.29% |
-| NULL / unclassified | 1 | — | — | — |
+| NULL / unclassified | 1 | N/A | N/A | N/A |
 | **Total** | **58,093** | | | |
 
 Voucher has the highest observed rate and debit card the lowest, but the sample sizes differ considerably. No pairwise payment-method significance tests were run, so the differences remain descriptive. The single NULL payment type is retained in the count reconciliation and is not silently assigned to a payment category.
@@ -530,14 +530,14 @@ The practical opportunity is to understand why one-time buyers do not return, th
 
 ## Repository Structure
 
-- `00_setup_schema.sql` — create the raw schema and source tables
-- `01_data_quality_checks.sql` — inspect source data quality
-- `02_build_clean_layer.sql` — build staging views and materialized views
-- `03_cohort_retention.sql` — customer cohorts, repeat purchasing, and time to second order
-- `04_rfm_segmentation.sql` — RFM scores, segments, and segment summary
-- `05_retention_drivers_and_clv.sql` — 180-day outcomes, retention associations, customer value, and scenario sizing
-- `images/` — refreshed SVG charts for RFM, cohort retention, category screening, retention drivers, and common-window customer value
-- `README.md` — project documentation and latest executed findings
+- `00_setup_schema.sql`: create the raw schema and source tables
+- `01_data_quality_checks.sql`: inspect source data quality
+- `02_build_clean_layer.sql`: build staging views and materialized views
+- `03_cohort_retention.sql`: customer cohorts, repeat purchasing, and time to second order
+- `04_rfm_segmentation.sql`: RFM scores, segments, and segment summary
+- `05_retention_drivers_and_clv.sql`: 180-day outcomes, retention associations, customer value, and scenario sizing
+- `images/`: refreshed SVG charts for RFM, cohort retention, category screening, retention drivers, and common-window customer value
+- `README.md`: project documentation and latest executed findings
 
 ---
 
@@ -564,4 +564,4 @@ The practical opportunity is to understand why one-time buyers do not return, th
 
 ## Conclusion
 
-This project demonstrates how PostgreSQL can transform raw marketplace data into reproducible customer-level analysis. It moves beyond total sales and order counts to examine customer identity, data quality, cohort activity, repeat purchasing, RFM segments, first-order experience, and common-window customer value—while documenting uncertainty and avoiding causal or ROI claims that the dataset cannot support.
+This project demonstrates how PostgreSQL can transform raw marketplace data into reproducible customer-level analysis. It moves beyond total sales and order counts to examine customer identity, data quality, cohort activity, repeat purchasing, RFM segments, first-order experience, and common-window customer value, while documenting uncertainty and avoiding causal or ROI claims that the dataset cannot support.
