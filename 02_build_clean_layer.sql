@@ -39,7 +39,7 @@ FROM (
         review_score,
         ROW_NUMBER() OVER (
             PARTITION BY order_id
-            ORDER BY review_answer_timestamp DESC NULLS LAST
+            ORDER BY review_answer_timestamp DESC NULLS LAST, review_id DESC NULLS LAST
         ) AS rn
     FROM raw.order_reviews
 ) r
@@ -154,17 +154,32 @@ ANALYZE stg.order_category;
 ANALYZE stg.customer_first_order;
 
 
--- 8. VALIDATION: RECONCILE ROW COUNTS
+-- 8. VALIDATION: RECONCILE ELIGIBLE RAW ORDERS TO STAGING
+-- stg.orders requires a matched customer and at least one order-item row
+-- because order_revenue is an inner join.
 
+WITH eligible AS (
+    SELECT *
+    FROM raw.orders
+    WHERE order_status NOT IN ('canceled', 'unavailable')
+),
+drop_reasons AS (
+    SELECT
+        e.order_id,
+        NOT EXISTS (
+            SELECT 1 FROM raw.order_items i WHERE i.order_id = e.order_id
+        ) AS missing_items,
+        NOT EXISTS (
+            SELECT 1 FROM raw.customers c WHERE c.customer_id = e.customer_id
+        ) AS missing_customer
+    FROM eligible e
+)
 SELECT
-    (SELECT COUNT(*) FROM raw.orders)
-        AS raw_orders,
-
-    (SELECT COUNT(*) FROM stg.orders)
-        AS clean_orders,
-
-    (SELECT COUNT(DISTINCT customer_unique_id) FROM stg.orders)
-        AS customers,
-
-    (SELECT COUNT(*) FROM stg.customer_first_order)
-        AS first_order_rows;
+    (SELECT COUNT(*) FROM raw.orders) AS raw_orders,
+    (SELECT COUNT(*) FROM eligible) AS eligible_by_status,
+    (SELECT COUNT(*) FROM stg.orders) AS staged_orders,
+    (SELECT COUNT(*) FROM stg.customer_first_order) AS first_order_rows,
+    (SELECT COUNT(*) FROM drop_reasons WHERE missing_items) AS eligible_orders_without_items,
+    (SELECT COUNT(*) FROM drop_reasons WHERE missing_customer) AS eligible_orders_without_customer,
+    (SELECT COUNT(*) FROM drop_reasons WHERE missing_items OR missing_customer) AS eligible_orders_excluded_by_required_joins,
+    (SELECT COUNT(*) FROM eligible WHERE order_purchase_timestamp IS NULL) AS eligible_orders_without_purchase_timestamp;
