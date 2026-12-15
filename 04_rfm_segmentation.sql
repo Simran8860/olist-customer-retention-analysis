@@ -2,12 +2,18 @@
 -- 04_rfm_segmentation.sql
 -- Segment customers by Recency, Frequency, Monetary value.
 --
--- DESIGN NOTE:
--- ~97% of customers have exactly 1 order, so NTILE on
--- frequency is meaningless (most ties).
---
--- We bucket frequency with CASE and use NTILE only
--- for recency and monetary.
+-- DESIGN NOTES
+--   * ~97% of customers have exactly 1 order, so NTILE on frequency would
+--     be meaningless (almost all ties). Frequency is bucketed with CASE and
+--     NTILE is used only for recency and monetary.
+--   * Recency is measured from snapshot_date = (latest purchase date + 1 day),
+--     taken from the data rather than hardcoded.
+--   * NTILE splits tied values across buckets arbitrarily, so every NTILE
+--     has customer_unique_id as a final tie-breaker. Results are therefore
+--     reproducible, but customers with identical recency/spend can land in
+--     adjacent buckets (unavoidable with quartiles on tied data).
+--   * Because ~97% of customers are one-timers, this segmentation is
+--     effectively recency x spend for single-order customers.
 -- =====================================================================
 
 
@@ -28,8 +34,7 @@ base AS (
     SELECT
         o.customer_unique_id,
 
-        (s.snapshot_date - MAX(o.purchase_date))
-            AS recency_days,
+        (s.snapshot_date - MAX(o.purchase_date)) AS recency_days,
 
         COUNT(*) AS frequency,
 
@@ -56,7 +61,7 @@ scored AS (
 
         CASE
             WHEN frequency >= 3 THEN 3
-            WHEN frequency = 2 THEN 2
+            WHEN frequency = 2  THEN 2
             ELSE 1
         END AS f_score,
 
@@ -100,6 +105,10 @@ FROM scored;
 
 -- =====================================================================
 -- STEP 2: CUSTOMER SEGMENT SUMMARY
+--
+-- avg_customer_spend : mean lifetime spend per customer in the segment.
+-- avg_order_value    : total spend / total orders. For single-order segments
+--                      the two are identical; for repeaters they differ.
 -- =====================================================================
 
 SELECT
@@ -107,36 +116,19 @@ SELECT
 
     COUNT(*) AS customers,
 
-    ROUND(
-        100.0 * COUNT(*) / SUM(COUNT(*)) OVER (),
-        2
-    ) AS pct_customers,
+    ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 2) AS pct_customers,
 
-    ROUND(
-        SUM(monetary),
-        0
-    ) AS total_revenue,
+    ROUND(SUM(monetary), 0) AS total_revenue,
 
-    ROUND(
-        100.0 * SUM(monetary) /
-        SUM(SUM(monetary)) OVER (),
-        2
-    ) AS pct_revenue,
+    ROUND(100.0 * SUM(monetary) / SUM(SUM(monetary)) OVER (), 2) AS pct_revenue,
 
-    ROUND(
-        AVG(monetary),
-        2
-    ) AS avg_customer_spend,
+    ROUND(AVG(monetary), 2) AS avg_customer_spend,
 
-    ROUND(
-        SUM(monetary) / NULLIF(SUM(frequency), 0),
-        2
-    ) AS avg_order_value,
+    ROUND(SUM(monetary) / SUM(frequency), 2) AS avg_order_value,
 
-    ROUND(
-        AVG(recency_days),
-        0
-    ) AS avg_recency_days
+    ROUND(AVG(frequency), 3) AS avg_orders_per_customer,
+
+    ROUND(AVG(recency_days), 0) AS avg_recency_days
 
 FROM stg.customer_rfm
 
@@ -146,18 +138,24 @@ ORDER BY total_revenue DESC;
 
 
 -- =====================================================================
--- STEP 3: SANITY CHECK
--- Check whether RFM scores behave as expected.
+-- STEP 3: SANITY CHECKS
+-- Recency and monetary quartiles should be ordered and roughly equal-sized.
 -- =====================================================================
 
 SELECT
     r_score,
-    COUNT(*),
-    MIN(recency_days),
-    MAX(recency_days)
-
+    COUNT(*)           AS customers,
+    MIN(recency_days)  AS min_recency_days,
+    MAX(recency_days)  AS max_recency_days
 FROM stg.customer_rfm
-
 GROUP BY r_score
-
 ORDER BY r_score;
+
+SELECT
+    m_score,
+    COUNT(*)                 AS customers,
+    ROUND(MIN(monetary), 2)  AS min_monetary,
+    ROUND(MAX(monetary), 2)  AS max_monetary
+FROM stg.customer_rfm
+GROUP BY m_score
+ORDER BY m_score;

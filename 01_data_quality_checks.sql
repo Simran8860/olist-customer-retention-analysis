@@ -265,3 +265,46 @@ quality_metrics AS (
 SELECT metric, metric_value
 FROM quality_metrics
 ORDER BY metric;
+
+-- 15. Additional key-integrity checks from the source tables
+SELECT
+    (SELECT COUNT(*) - COUNT(DISTINCT order_id)
+       FROM raw.orders) AS duplicate_order_ids,
+    (SELECT COUNT(*) - COUNT(DISTINCT customer_id)
+       FROM raw.customers) AS duplicate_customer_ids,
+    (SELECT COUNT(*) FROM raw.order_items i
+      WHERE NOT EXISTS (
+          SELECT 1 FROM raw.orders o WHERE o.order_id = i.order_id
+      )) AS items_without_order,
+    (SELECT COUNT(*) FROM raw.orders o
+      WHERE NOT EXISTS (
+          SELECT 1 FROM raw.customers c WHERE c.customer_id = o.customer_id
+      )) AS orders_without_customer,
+    (SELECT COUNT(*) FROM raw.orders WHERE order_status IS NULL)
+        AS orders_without_status,
+    (SELECT COUNT(*) FROM raw.orders WHERE order_purchase_timestamp IS NULL)
+        AS orders_without_purchase_timestamp;
+
+-- 16. Customer identity: count people represented by more than one customer_id
+SELECT
+    COUNT(*) AS real_customers,
+    COUNT(*) FILTER (WHERE n_ids > 1) AS customers_with_multiple_ids,
+    MAX(n_ids) AS max_customer_ids_for_one_person
+FROM (
+    SELECT customer_unique_id, COUNT(*) AS n_ids
+    FROM raw.customers
+    GROUP BY customer_unique_id
+) t;
+
+-- 17. Invalid review scores and duplicated review IDs
+SELECT
+    (SELECT COUNT(*) FROM raw.order_reviews
+      WHERE review_score IS NULL OR review_score NOT BETWEEN 1 AND 5)
+        AS invalid_review_scores,
+    (SELECT COUNT(*) FROM (
+        SELECT review_id
+        FROM raw.order_reviews
+        WHERE review_id IS NOT NULL
+        GROUP BY review_id
+        HAVING COUNT(*) > 1
+    ) d) AS duplicated_review_ids;
