@@ -100,7 +100,7 @@ Original data lives in a dedicated **`raw`** schema. A separate **`stg`** schema
 | Products with missing category | 610 | Fall back to `unknown` / source category where possible |
 | Items with null/nonpositive price or null/negative freight | 0 | No issue found by these checks |
 
-*The status-exclusion count is the difference between raw orders and the status-eligible count (98,207). The 775 payment-only IDs are not the same population as the 8 status-eligible orders without line items.*
+*The status-predicate exclusion count is the difference between raw orders and the SQL status-eligible count (98,207); the added checks also report missing statuses separately. The 775 payment-only IDs are not the same population as the 8 status-eligible orders without line items.*
 
 ---
 
@@ -134,7 +134,7 @@ Cohort / RFM / Retention-driver / LTV analyses
 | 6 | **Primary category:** category of the order's highest-priced item | One category per order for category-level analysis |
 | 7 | **First order:** `ROW_NUMBER()` partitioned by `customer_unique_id` | Identifies each customer's first eligible purchase |
 | 8 | **Late delivery:** delivered on a later *calendar day* than the estimated delivery date | The estimate is a date, so dates (not timestamps) are compared; undelivered orders are `NULL` |
-| 9 | **Return definition:** any later eligible order within 180 days; a stricter variant requires a gap of at least 24 hours | Separates genuine returns from split carts; sensitivity is reported in Section 9 |
+| 9 | **Return definition:** any later eligible order within 180 days; a stricter variant requires a gap of at least 24 hours | Tests sensitivity to near-immediate orders; a short gap may be a split cart or a distinct purchase, which timestamps alone cannot determine |
 | 10 | **Deterministic ranking:** every `ROW_NUMBER()` and `NTILE()` has a unique tie-breaker | Re-running gives identical segments and quartiles |
 | 11 | **Uncertainty:** Wilson 95% intervals, implemented as SQL functions (`stg.wilson_low`, `stg.wilson_high`) | Reliable for small groups and rates near zero |
 
