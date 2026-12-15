@@ -342,7 +342,35 @@ Cohorts are grouped by the calendar month of each customer's first eligible purc
 
 The updated `03_cohort_retention.sql` uses the last fully observed activity month as its maturity boundary. It distinguishes an observed month with zero returning customers (0%) from an immature month that is not yet fully observable (not returned). This avoids treating a partial final month as a completed retention period. The script's first result set (`3A`) is the long-format export for the heatmap; the second (`3B`) is a compact pivot.
 
-**Cohort results and heatmap are pending a fresh run against the local PostgreSQL database.** The source CSVs and database result export are not present in this GitHub repository, so no cohort percentages or heatmap have been fabricated. After running the updated script, export result set 3A to CSV; the heatmap and the data-backed written interpretation can then be added.
+**Observed result:** 18 monthly cohorts from January 2017 through June 2018, representing **82,467 customers** in the selected cohort window. The exported result contains **179 cohort-month observations** (no duplicate cohort-period keys and no missing values). The latest purchase timestamp is **3 September 2018**; the final fully observed activity month is **August 2018**.
+
+![Olist monthly cohort retention heatmap](images/cohort_retention_heatmap.svg)
+
+#### Selected cohort-period results
+
+The following pooled rates are calculated as total active customers divided by the sum of original cohort sizes **only for cohorts with that period fully observable**.
+
+| Period | Cohorts observed | Original-cohort customers in denominator | Active customers | Weighted monthly retention |
+|---|---:|---:|---:|---:|
+| Month 1 | 18 | 82,467 | 396 | **0.48%** |
+| Month 2 | 18 | 82,467 | 277 | **0.34%** |
+| Month 3 | 17 | 76,547 | 198 | **0.26%** |
+| Month 6 | 14 | 56,332 | 129 | **0.23%** |
+| Month 12 | 8 | 21,933 | 39 | **0.18%** |
+
+**Interpretation**
+
+- Across the 18 cohorts, **396 of 82,467 customers (0.48%)** were active in the calendar month immediately after their acquisition month. Month 2 activity was **277 of 82,467 (0.34%)**.
+- The weighted monthly activity rate was **0.23% at Month 6** and **0.18% at Month 12**. Month 12 is based on only eight cohorts (21,933 customers), so the longer-horizon figure represents a smaller, older-cohort subset.
+- Month 1 varies across cohorts: from **0.22%** for December 2017 (12 of 5,437) to **0.71%** for October 2017 (31 of 4,392). These are descriptive differences; this analysis does not explain their causes.
+- Month 0 is **100% by definition**, because it is the acquisition month. It is excluded from the heatmap colour scale so later-month activity can be seen.
+- A blank cell means that cohort-period was not fully observable by the August 2018 cutoff. It is not a zero-retention result.
+
+**How to read this metric:** each Month N cell measures customers active in that *specific calendar month* after acquisition. It is **not cumulative retention** and not a rolling “returned at any time within N months” measure. A customer can be active in one month and inactive in the next, so monthly percentages can move up or down.
+
+**Scope caveat:** activity is sourced from `stg.orders`. As defined in `02_build_clean_layer.sql`, this staging table excludes `canceled` and `unavailable` statuses but does not restrict orders to `delivered` status. The cohort output therefore follows the project's current eligible-order rule; it should not be described as delivered-order-only retention.
+
+**Relationship to the 180-day analysis:** the 180-day return measure elsewhere in this README asks whether a customer placed any second eligible order within 180 days. Cohort retention instead measures activity in one distinct calendar month. The percentages answer different questions and should not be compared as though they were the same metric.
 
 ---
 
@@ -404,7 +432,8 @@ olist-customer-analytics-sql/
 ├── images/
 │   ├── rfm_segments.png
 │   ├── category_return_rate.png
-│   └── retention_drivers.png
+│   ├── retention_drivers.png
+│   └── cohort_retention_heatmap.svg
 │
 └── README.md
 ```
