@@ -188,6 +188,8 @@ The weighted rate is total active customers divided by the sum of the original c
 | Month 6 | 14 | 56,332 | 129 | **0.23%** |
 | Month 12 | 8 | 21,933 | 39 | **0.18%** |
 
+![Monthly cohort retention heatmap using the executed 179-row cohort export](images/cohort_retention_heatmap.svg)
+
 Month 12 is based on eight mature cohorts (21,933 customers), compared with all 18 cohorts (82,467 customers) at Month 1. Blank or unobservable cohort periods are not zero-retention observations. Because the measure is activity in one particular month, rates need not decline monotonically.
 
 The staging table follows the project's eligible-order definition; it is not restricted to delivered orders only.
@@ -243,6 +245,8 @@ RFM scores customers on recency, frequency, and monetary value. Approximately 97
 | Loyal / Active Repeaters | 1,579 | 1.66% | 496,325 | 3.15% | 314.33 | 146.54 | 2.145 | 118 |
 | Lapsed Repeaters | 1,308 | 1.38% | 393,890 | 2.50% | 301.14 | 145.03 | 2.076 | 359 |
 | **Total** | **94,983** | **100.00%** | **15,735,527** | **100.00%** | | | | |
+
+![RFM segment customer share compared with share of gross order value](images/rfm_segments.svg)
 
 Average customer spend is the mean total gross order value per customer. Average order value is total gross order value divided by total orders; the two measures differ for repeater segments.
 
@@ -326,6 +330,8 @@ The analysis assigns each customer the primary category of their first eligible 
 | sports_leisure | 4,718 | 191 | **4.05%** | +0.97 | 3.669 | Higher |
 | cool_stuff | 2,667 | 35 | **1.31%** | −1.93 | −5.570 | Lower |
 
+![First-order category return rates for the five categories passing the conservative category-versus-rest screen](images/category_return_rate.svg)
+
 The remaining 19 categories were not flagged by the conservative screen. Some have ordinary 95% category-versus-rest intervals that exclude zero, but they did not pass the stricter screen.
 
 The z-score threshold of 3.10 is an approximate family-wise screen for up to 24 comparisons. It is not an exact adjusted p-value. These are exploratory, univariate associations and may be confounded by first-order value, customer mix, geography, and cohort timing.
@@ -374,6 +380,8 @@ The direct Q1-minus-Q4 comparison is **+0.41 percentage points**, with an approx
 
 The interval narrowly excludes zero. This is a small, borderline, unadjusted comparison; it should not be presented as strong evidence or a causal effect. The quartile pattern is descriptive and does not establish that spending less on a first order causes customers to return more often.
 
+![Updated delivery, first-review and first-order-value comparisons with within-group Wilson intervals](images/retention_drivers.svg)
+
 ---
 
 ### 8. Payment Type and Retention
@@ -408,6 +416,8 @@ The output includes **24 categories and 53,672 customers** (categories with at l
 | cool_stuff | 2,667 | R$195.38 | R$1.65 | **R$197.03** | 0.8% |
 | fashion_bags_accessories | 1,196 | R$96.92 | R$5.22 | R$102.13 | **5.1%** |
 | bed_bath_table | 5,562 | R$130.72 | R$4.37 | R$135.09 | 3.2% |
+
+![Average first-order and 180-day customer value for selected categories](images/customer_value_180d.svg)
 
 The highest average 180-day value belongs to small appliances, followed closely by musical instruments. Both groups are close to the 300-customer reporting threshold, so their averages should be treated as descriptive rather than stable category benchmarks.
 
@@ -526,7 +536,7 @@ The practical opportunity is to understand why one-time buyers do not return, th
 - `03_cohort_retention.sql` — customer cohorts, repeat purchasing, and time to second order
 - `04_rfm_segmentation.sql` — RFM scores, segments, and segment summary
 - `05_retention_drivers_and_clv.sql` — 180-day outcomes, retention associations, customer value, and scenario sizing
-- `images/` — project visual assets
+- `images/` — refreshed SVG charts for RFM, cohort retention, category screening, retention drivers, and common-window customer value
 - `README.md` — project documentation and latest executed findings
 
 ---
