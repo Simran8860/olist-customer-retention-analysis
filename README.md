@@ -3,7 +3,7 @@
 Nearly all observed Olist customers place only one order. This project uses **PostgreSQL** to investigate repeat purchasing, customer value, cohort activity, and which first-order experiences are associated with a return.
 
 > **Tech:** PostgreSQL · pgAdmin · CTEs · window functions (`ROW_NUMBER()`, `NTILE()`) · views & materialized views
-> **Focus areas:** data quality · cohorts · RFM segmentation · retention drivers · observed customer lifetime value (LTV)
+> **Focus areas:** data quality · cohorts · RFM segmentation · retention drivers · observed customer revenue and repeat revenue
 
 ---
 
@@ -135,7 +135,9 @@ RFM scores customers on three dimensions:
 | Loyal / Active Repeaters | 1,576 | 1.66% | 495,339 | 3.15% | 314.30 | 118 |
 | Lapsed Repeaters | 1,311 | 1.38% | 394,876 | 2.51% | 301.20 | 359 |
 
-*Percentages are reproduced from the RFM query output. Currency is the Brazilian real (R$). Average customer spend is the customer's total monetary value across all eligible orders; it is not average order value. The updated SQL also returns true average order value as total monetary value divided by total order frequency.* 
+**Refresh required:** the table and chart below were generated before deterministic `NTILE()` tie-breakers were added to `04_rfm_segmentation.sql`. Rerun the updated script and refresh segment totals and the RFM chart before treating these figures as final.
+
+*Percentages are reproduced from the prior RFM query output. Currency is the Brazilian real (R$).* Average customer spend is the customer's total monetary value across all eligible orders; it is not average order value. The updated SQL also returns true average order value as total monetary value divided by total order frequency.* 
 
 ![RFM segment customer share versus revenue share](images/rfm_segments.png)
 
@@ -263,7 +265,7 @@ Customers are divided into four quartiles by first-order value.
 | 3 | 104.19 | 175.32 | 14,523 | 3.03% |
 | 4 | 175.32 | 13,664.08 | 14,523 | 2.95% |
 
-**Finding:** the lowest-value quartile has the highest observed return rate (3.37%) and the highest-value quartile the lowest (2.95%). The updated SQL now calculates a direct confidence interval for this Q1–Q4 gap; its refreshed output is needed before describing the difference as statistically distinguishable.
+**Prior-run finding:** the lowest-value quartile had the highest displayed return rate (3.37%) and the highest-value quartile the lowest (2.95%). The updated `NTILE()` now uses a deterministic customer-ID tie-breaker; refresh the quartile table and direct Q1–Q4 confidence interval before finalizing this finding. The updated SQL now calculates a direct confidence interval for this Q1–Q4 gap; its refreshed output is needed before describing the difference as statistically distinguishable.
 
 **Implication:** first-order value alone may not be a reliable indicator of future loyalty. Retention strategies should consider purchasing behaviour and customer experience, not just initial order value.
 
