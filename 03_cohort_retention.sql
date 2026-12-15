@@ -45,6 +45,8 @@ cohort_members AS (
         cohort_month
     FROM stg.customer_first_order
     WHERE cohort_month BETWEEN DATE '2017-01-01' AND DATE '2018-06-01'
+    -- Reporting window: excludes early launch cohorts and the final two
+    -- months, which have very limited fully observed post-acquisition history.
 ),
 
 cohort_sizes AS (
@@ -177,8 +179,57 @@ FROM (
 ) t;
 
 
--- 3D. TIME TO SECOND PURCHASE
--- LEAD identifies the next eligible order for each customer.
+-- 3D. REPEAT-ORDER GAP SENSITIVITY
+-- A second order within 24 hours may be a split/duplicate purchase rather
+-- than meaningful re-engagement. Report both definitions. This is a
+-- sensitivity cutoff, not a claim that every order within 24 hours is invalid.
+
+WITH ranked_orders AS (
+    SELECT
+        customer_unique_id,
+        order_id,
+        purchase_ts,
+        ROW_NUMBER() OVER (
+            PARTITION BY customer_unique_id
+            ORDER BY purchase_ts, order_id
+        ) AS rn,
+        LEAD(purchase_ts) OVER (
+            PARTITION BY customer_unique_id
+            ORDER BY purchase_ts, order_id
+        ) AS second_purchase_ts
+    FROM stg.orders
+),
+first_second AS (
+    SELECT
+        customer_unique_id,
+        purchase_ts AS first_purchase_ts,
+        second_purchase_ts
+    FROM ranked_orders
+    WHERE rn = 1
+      AND second_purchase_ts IS NOT NULL
+)
+SELECT
+    COUNT(*) AS repeat_customers,
+    COUNT(*) FILTER (
+        WHERE second_purchase_ts - first_purchase_ts < INTERVAL '24 hours'
+    ) AS second_order_within_24h,
+    COUNT(*) FILTER (
+        WHERE second_purchase_ts::date = first_purchase_ts::date
+    ) AS second_order_same_calendar_day,
+    COUNT(*) FILTER (
+        WHERE second_purchase_ts - first_purchase_ts >= INTERVAL '24 hours'
+    ) AS repeat_customers_after_24h,
+    ROUND(
+        100.0 * COUNT(*) FILTER (
+            WHERE second_purchase_ts - first_purchase_ts >= INTERVAL '24 hours'
+        ) / NULLIF(COUNT(*), 0),
+        2
+    ) AS repeat_rate_after_24h_pct
+FROM first_second;
+
+
+-- 3E. TIME TO SECOND PURCHASE
+-- Average and median elapsed time from first to second eligible order.
 
 WITH ordered AS (
     SELECT
@@ -221,7 +272,7 @@ SELECT
 FROM first_to_second;
 
 
--- 3E. OBSERVATION-WINDOW CHECK
+-- 3F. OBSERVATION-WINDOW CHECK
 -- Keep this result with your project notes so the censoring cutoff is clear.
 
 SELECT
