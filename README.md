@@ -1,6 +1,6 @@
 # Olist E-Commerce Customer Analytics (SQL)
 
-Customer-level analysis of the Brazilian Olist e-commerce dataset using **PostgreSQL**: who the customers are, how valuable they are, how often they come back, and whether the first-order experience relates to repeat purchasing.
+Nearly all observed Olist customers place only one order. This project uses **PostgreSQL** to investigate repeat purchasing, customer value, cohort activity, and which first-order experiences are associated with a return.
 
 > **Tech:** PostgreSQL · pgAdmin · CTEs · window functions (`ROW_NUMBER()`, `NTILE()`) · views & materialized views
 > **Focus areas:** data quality · cohorts · RFM segmentation · retention drivers · observed customer lifetime value (LTV)
@@ -21,12 +21,12 @@ Customer-level analysis of the Brazilian Olist e-commerce dataset using **Postgr
    - [5. First-Order Value and Retention](#5-first-order-value-and-retention)
    - [6. Payment Type and Retention](#6-payment-type-and-retention)
    - [7. Category-Level Observed LTV](#7-category-level-observed-customer-lifetime-value)
-6. [Cohort Retention](#8-cohort-retention)
-7. [Overall Business Takeaways](#overall-business-takeaways)
-8. [Methodological Considerations and Limitations](#methodological-considerations-and-limitations)
-9. [SQL Concepts Demonstrated](#sql-concepts-demonstrated)
-10. [Repository Structure](#repository-structure)
-11. [How to Run](#how-to-run)
+8. [Cohort Retention](#8-cohort-retention)
+9. [Overall Business Takeaways](#overall-business-takeaways)
+10. [Methodological Considerations and Limitations](#methodological-considerations-and-limitations)
+11. [SQL Concepts Demonstrated](#sql-concepts-demonstrated)
+12. [Repository Structure](#repository-structure)
+13. [How to Run](#how-to-run)
 
 ---
 
@@ -123,7 +123,7 @@ RFM scores customers on three dimensions:
 
 #### Customer Segment Results
 
-| Customer Segment | Customers | % Customers | Revenue (R$) | % Revenue | Avg. Order Value (R$) | Avg. Recency (Days) |
+| Customer Segment | Customers | % Customers | Revenue (R$) | % Revenue | Avg. Customer Spend (R$) | Avg. Recency (Days) |
 |---|---:|---:|---:|---:|---:|---:|
 | At-Risk Big Spenders | 16,373 | 17.24% | 6,378,130 | 40.53% | 389.55 | 305 |
 | Lost One-Timers | 35,268 | 37.13% | 3,120,308 | 19.83% | 88.47 | 371 |
@@ -133,7 +133,7 @@ RFM scores customers on three dimensions:
 | Loyal / Active Repeaters | 1,576 | 1.66% | 495,339 | 3.15% | 314.30 | 118 |
 | Lapsed Repeaters | 1,311 | 1.38% | 394,876 | 2.51% | 301.20 | 359 |
 
-*Percentages are reproduced from the RFM query output. Currency is the Brazilian real (R$).* 
+*Percentages are reproduced from the RFM query output. Currency is the Brazilian real (R$). Average customer spend is the customer's total monetary value across all eligible orders; it is not average order value. The updated SQL also returns true average order value as total monetary value divided by total order frequency.* 
 
 ![RFM segment customer share versus revenue share](images/rfm_segments.png)
 
@@ -154,9 +154,9 @@ The labels follow the order of the `CASE` branches in `04_rfm_segmentation.sql`:
 #### Key findings
 
 1. **At-Risk Big Spenders are high-value one-time buyers who have not returned.** They are 17.24% of customers and account for 40.53% of revenue in the RFM output. Because the segment explicitly selects customers in the top monetary score, that revenue share is partly by construction—not an independent discovery. The actionable signal is their single-order status and 305-day average recency; they may be candidates for carefully targeted reactivation.
-2. **Lost One-Timers are the largest segment.** They account for 37.13% of customers, with average recency of 371 days and average order value of R$88.47. This highlights the challenge of converting one-time buyers into repeat customers.
-3. **New High-Value customers are a promising group.** They contribute 19.42% of revenue from 12.07% of customers, with average recency of 64 days and average order value of R$266.53. Worth prioritising for early retention initiatives.
-4. **Loyal / Active Repeaters are small but valuable.** They are only 1.66% of customers, with an average order value of R$314.30. Their small size reinforces the opportunity to improve repeat purchasing.
+2. **Lost One-Timers are the largest segment.** They account for 37.13% of customers, with average recency of 371 days and average customer spend of R$88.47. This highlights the challenge of converting one-time buyers into repeat customers.
+3. **New High-Value customers are a promising group.** They contribute 19.42% of revenue from 12.07% of customers, with average recency of 64 days and average customer spend of R$266.53. Worth prioritising for early retention initiatives.
+4. **Loyal / Active Repeaters are small but valuable.** They are only 1.66% of customers, with average customer spend of R$314.30. Their small size reinforces the opportunity to improve repeat purchasing.
 
 #### Business implications
 
@@ -178,7 +178,7 @@ Compares the **180-day repeat-purchase rate** by whether the customer's first or
 
 ![First-order delivery, review and value retention comparisons](images/retention_drivers.svg)
 
-**Finding:** customers whose first order was late returned at 2.83%, versus 3.18% for those whose first order was not late, a difference of **0.35 percentage points**. The not-late minus late difference is approximately **+0.35 percentage points**, with an approximate 95% normal confidence interval of **−0.15 to +0.85 percentage points**. Because this interval includes zero, the data do not establish a clear difference.
+**Finding:** customers whose first order was late returned at 2.83%, versus 3.18% for those whose first order was not late, a difference of **0.35 percentage points**. The observed not-late minus late difference is **+0.35 percentage points**. The updated `05_retention_drivers_and_clv.sql` computes the difference and its 95% confidence interval from unrounded group proportions; the README interval will be refreshed from that query before the result is treated as final.
 
 **Implication:** delivery reliability may be worth investigating as part of a broader retention strategy. This comparison alone does not establish that late delivery *causes* lower retention; other factors may influence the result.
 
@@ -259,7 +259,7 @@ Customers are divided into four quartiles by first-order value.
 | 3 | 104.19 | 175.32 | 14,523 | 3.03% |
 | 4 | 175.32 | 13,664.08 | 14,523 | 2.95% |
 
-**Finding:** the lowest-value quartile has the highest return rate (3.37%) and the highest-value quartile the lowest (2.95%). Customers who spend more on their first purchase do not necessarily return more often.
+**Finding:** the lowest-value quartile has the highest observed return rate (3.37%) and the highest-value quartile the lowest (2.95%). The updated SQL now calculates a direct confidence interval for this Q1–Q4 gap; its refreshed output is needed before describing the difference as statistically distinguishable.
 
 **Implication:** first-order value alone may not be a reliable indicator of future loyalty. Retention strategies should consider purchasing behaviour and customer experience, not just initial order value.
 
@@ -284,13 +284,13 @@ Customers are divided into four quartiles by first-order value.
 
 ---
 
-### 7. Category-Level Observed Customer Lifetime Value
+### 7. Category-Level Average Customer Revenue to Date
 
-Customer value by the category of the first purchase. The metric is **observed LTV** based on revenue available in the dataset. It is **not** a predictive LTV model.
+This is the average historical customer revenue observed in the extract for customers grouped by their first-order category. It is **not predictive LTV** and is not adjusted for acquisition date. Earlier cohorts have had more time to accumulate revenue, so category comparisons may reflect unequal observation windows.
 
-*Selected results:*
+*Previously exported results; refresh the query before using these figures as final:*
 
-| First-Order Category | Customers | Average LTV (R$) | Average Orders |
+| First-Order Category | Customers | Average Customer Revenue to Date (R$) | Average Orders to Date |
 |---|---:|---:|---:|
 | musical_instruments | 606 | 338.37 | 1.018 |
 | small_appliances | 607 | 333.57 | 1.023 |
@@ -332,7 +332,7 @@ Customer value by the category of the first purchase. The metric is **observed L
 - Electronics, food, and telephony are among the lower-value categories.
 - Average order counts are close to one across all categories.
 
-**Implication:** the highest-value first-order categories are not necessarily those with the highest repeat-purchase rates. Customer *value* and customer *retention* measure different things, and higher LTV should not be read as proof that a category creates more loyal customers.
+**Implication:** the highest-revenue-to-date first-order categories are not necessarily those with the highest repeat-purchase rates. The updated Step 10 adds a fairer comparison: revenue from orders placed after the first purchase within a common, fully observed 180-day window. Its result should replace or accompany this unadjusted to-date comparison after refresh.
 
 ---
 
@@ -340,7 +340,7 @@ Customer value by the category of the first purchase. The metric is **observed L
 
 Cohorts are grouped by the calendar month of each customer's first eligible purchase, using `customer_unique_id`. Month 0 is the acquisition month; month 1 is the following calendar month. Retention for a cohort-month cell is the percentage of the original cohort with at least one eligible order in that calendar month.
 
-The updated `03_cohort_retention.sql` uses the last fully observed activity month as its maturity boundary. It distinguishes an observed month with zero returning customers (0%) from an immature month that is not yet fully observable (not returned). This avoids treating a partial final month as a completed retention period. The script's first result set (`3A`) is the long-format export for the heatmap; the second (`3B`) is a compact pivot.
+The query explicitly reports cohorts from January 2017 through June 2018. The early launch months before January 2017 are outside this report's selected window; the final two cohorts (July and August 2018) are excluded because, at the August 2018 complete-month cutoff, they have fewer than two fully observed post-acquisition months. This is a report selection, not a claim that these customers are absent from the source. The updated `03_cohort_retention.sql` uses the last fully observed activity month as its maturity boundary. It distinguishes an observed month with zero returning customers (0%) from an immature month that is not yet fully observable (not returned). This avoids treating a partial final month as a completed retention period. The script's first result set (`3A`) is the long-format export for the heatmap; the second (`3B`) is a compact pivot.
 
 **Observed result:** 18 monthly cohorts from January 2017 through June 2018, representing **82,467 customers** in the selected cohort window. The exported result contains **179 cohort-month observations** (no duplicate cohort-period keys and no missing values). The latest purchase timestamp is **3 September 2018**; the final fully observed activity month is **August 2018**.
 
@@ -379,12 +379,22 @@ The following pooled rates are calculated as total active customers divided by t
 1. **Revenue is concentrated among high-value segments.** At-Risk Big Spenders account for 40.53% of the revenue in the RFM output despite being 17.24% of customers.
 2. **One-time purchasing is a major retention challenge.** Lost One-Timers form the largest RFM segment at 37.13%.
 3. **High initial spending does not guarantee repeat purchasing.** The lowest first-order value quartile has a higher return rate than the highest.
-4. **First-order delivery performance shows a small retention difference.** Late first orders have a 0.35 percentage-point lower return rate.
+4. **The delivery comparison is inconclusive.** Late first orders have an observed 0.35 percentage-point lower return rate, but the direct confidence interval from the updated SQL must be checked; the previous approximate interval includes zero.
 5. **Review score and repeat purchasing show no simple linear relationship** in the observed results.
 6. **First-order category is a useful segmentation dimension.** Return rates and average observed LTV vary substantially.
 7. **Payment-type differences are relatively small.** Voucher users show the highest return rate, but this is an association, not evidence of causation.
 
 **The key opportunity** is not simply acquiring more customers, but retaining valuable ones and converting one-time buyers into repeat purchasers.
+
+---
+
+## Data Quality and Reconciliation
+
+The updated `01_data_quality_checks.sql` profiles all seven raw tables and checks referential integrity, missing timestamps, orders without items, review duplication, payment-to-item reconciliation, item price/freight validity, category translation coverage, and whether estimated delivery timestamps are stored at midnight.
+
+The updated `02_build_clean_layer.sql` reports how many status-eligible orders are excluded because they have no item rows or no matching customer. Its `stg.orders` materialized view still uses the current rule (excludes `canceled` and `unavailable` only); it is not a delivered-only population.
+
+**Database-specific diagnostic counts are pending a fresh run of the updated scripts.** They are not filled with assumed values. The final README should include the measured counts and a raw-to-staging reconciliation after that run.
 
 ---
 
@@ -395,7 +405,8 @@ The following pooled rates are calculated as total active customers divided by t
 - **Differing customer counts:** counts differ across result tables because availability of review, delivery, payment, and category information differs.
 - **Single category per order:** category analysis uses the highest-priced item's category, which simplifies multi-category orders.
 - **RFM** segments are based on observed historical behaviour, not a predictive model.
-- **Observed LTV** uses revenue available in the dataset and is not a forecast of future revenue.
+- **Revenue to date** is a historical, unadjusted measure and is affected by unequal observation windows. The updated SQL adds post-first-order revenue within a common 180-day window.
+- **Multiple comparisons:** 24 first-order categories are examined. Wilson intervals communicate uncertainty for each category, but no family-wise or false-discovery correction is applied; apparent extremes should be treated as exploratory.
 - **Association, not causation:** these analyses identify patterns only.
 - **No acquisition channel:** the Olist core dataset lacks a reliable acquisition-channel field, so channel-level retention and marketing ROI are not claimed.
 
@@ -431,8 +442,8 @@ olist-customer-analytics-sql/
 │
 ├── images/
 │   ├── rfm_segments.png
-│   ├── category_return_rate.png
-│   ├── retention_drivers.png
+│   ├── category_return_rate.svg
+│   ├── retention_drivers.svg
 │   └── cohort_retention_heatmap.svg
 │
 └── README.md
