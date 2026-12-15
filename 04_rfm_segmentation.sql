@@ -126,7 +126,12 @@ SELECT
     ROUND(
         AVG(monetary),
         2
-    ) AS avg_value,
+    ) AS avg_customer_spend,
+
+    ROUND(
+        SUM(monetary) / NULLIF(SUM(frequency), 0),
+        2
+    ) AS avg_order_value,
 
     ROUND(
         AVG(recency_days),
