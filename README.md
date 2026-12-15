@@ -177,8 +177,10 @@ Compares the **180-day repeat-purchase rate** by whether the customer's first or
 
 | First Order Delivered Late? | Customers | 180-Day Return Rate |
 |---|---:|---:|
-| No | 52,240 | 3.18% |
-| Yes | 4,693 | 2.83% |
+| No | Previous run: 52,240 | Previous run: 3.18% |
+| Yes | Previous run: 4,693 | Previous run: 2.83% |
+
+**Refresh required:** these rates predate the date-level correction to `delivered_late`. Rerun `02_build_clean_layer.sql` and `05_retention_drivers_and_clv.sql`; replace this table, the direct confidence interval and the delivery panel in `images/retention_drivers.svg` with refreshed results.
 
 ![First-order delivery, review and value retention comparisons](images/retention_drivers.svg)
 
@@ -400,7 +402,29 @@ The updated `01_data_quality_checks.sql` profiles all seven raw tables and check
 
 The updated `02_build_clean_layer.sql` reports how many status-eligible orders are excluded because they have no item rows or no matching customer. Its `stg.orders` materialized view still uses the current rule (excludes `canceled` and `unavailable` only); it is not a delivered-only population.
 
-**Database-specific diagnostic counts are pending a fresh run of the updated scripts.** They are not filled with assumed values. The final README should include the measured counts and a raw-to-staging reconciliation after that run.
+**Observed raw-data quality results** from the initial diagnostic run:
+
+| Check | Result |
+|---|---:|
+| Raw customers / orders | 99,441 / 99,441 |
+| Raw order items / payments | 112,650 / 103,886 |
+| Raw reviews / products | 99,224 / 32,951 |
+| Category translation rows | 71 |
+| Eligible orders without items | 8 |
+| Orders without customer match | 0 |
+| Orders with multiple reviews | 547 |
+| Payment orders without items | 775 |
+| Item orders without payment | 1 |
+| Payment/item differences over R$1 | 249 |
+| Products missing category | 610 |
+| Items with null/nonpositive price or null/negative freight | 0 |
+| Estimated-delivery timestamps at midnight | 99,441 of 99,441 |
+
+**Interpretation:** the 775 payment-only order IDs and the 8 status-eligible orders without items are different populations; the former includes all statuses, while the latter applies the staging status rule. Payment/item mismatches require review and are not automatically classified as errors because the raw order/payment definitions and status mix may differ.
+
+All 99,441 estimated-delivery timestamps were stored at midnight. Therefore, the original full-timestamp comparison could mark a delivery later on the same calendar date as late. The updated `02_build_clean_layer.sql` now compares `delivered_customer_date::date` with `order_estimated_delivery_date::date`.
+
+**Important:** these counts are from the diagnostic export provided for the existing raw dataset. The corrected delivery-date logic changes `stg.delivered_late` and downstream delivery results; rerun `02_build_clean_layer.sql` and `05_retention_drivers_and_clv.sql` before using the delivery rates, confidence interval or chart as final. The staging rebuild does not change the raw tables.
 
 ---
 
