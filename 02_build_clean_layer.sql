@@ -69,8 +69,8 @@ SELECT
     -- this rule. If estimated delivery timestamps are always midnight,
     -- compare DATE values here to avoid flagging same-day deliveries as late.
     (
-        o.order_delivered_customer_date >
-        o.order_estimated_delivery_date
+        o.order_delivered_customer_date::date >
+        o.order_estimated_delivery_date::date
     ) AS delivered_late,
     r.order_value,
     r.items,
