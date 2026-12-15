@@ -166,3 +166,102 @@ FROM (
     GROUP BY order_id, order_item_id
     HAVING COUNT(*) > 1
 ) d;
+
+-- 14. KEY QUALITY INDICATORS IN ONE RESULT GRID
+-- Use this result for the README data-quality summary after running checks 1-13.
+
+WITH payment_items AS (
+    SELECT order_id, SUM(price + freight_value) AS items_total
+    FROM raw.order_items
+    GROUP BY order_id
+),
+payment_totals AS (
+    SELECT order_id, SUM(payment_value) AS paid_total
+    FROM raw.order_payments
+    GROUP BY order_id
+),
+payment_recon AS (
+    SELECT
+        COALESCE(i.order_id, p.order_id) AS order_id,
+        i.items_total,
+        p.paid_total
+    FROM payment_items i
+    FULL OUTER JOIN payment_totals p USING (order_id)
+),
+quality_metrics AS (
+    SELECT 'raw_customers_rows' AS metric, COUNT(*)::numeric AS metric_value FROM raw.customers
+    UNION ALL SELECT 'raw_orders_rows', COUNT(*)::numeric FROM raw.orders
+    UNION ALL SELECT 'raw_order_items_rows', COUNT(*)::numeric FROM raw.order_items
+    UNION ALL SELECT 'raw_order_payments_rows', COUNT(*)::numeric FROM raw.order_payments
+    UNION ALL SELECT 'raw_order_reviews_rows', COUNT(*)::numeric FROM raw.order_reviews
+    UNION ALL SELECT 'raw_products_rows', COUNT(*)::numeric FROM raw.products
+    UNION ALL SELECT 'raw_category_translation_rows', COUNT(*)::numeric FROM raw.category_translation
+
+    UNION ALL
+    SELECT 'eligible_orders_without_items', COUNT(*)::numeric
+    FROM raw.orders o
+    WHERE o.order_status NOT IN ('canceled', 'unavailable')
+      AND NOT EXISTS (SELECT 1 FROM raw.order_items i WHERE i.order_id = o.order_id)
+
+    UNION ALL
+    SELECT 'orders_without_customer_match', COUNT(*)::numeric
+    FROM raw.orders o
+    LEFT JOIN raw.customers c ON c.customer_id = o.customer_id
+    WHERE c.customer_id IS NULL
+
+    UNION ALL
+    SELECT 'orders_with_multiple_reviews', COUNT(*)::numeric
+    FROM (
+        SELECT order_id
+        FROM raw.order_reviews
+        GROUP BY order_id
+        HAVING COUNT(*) > 1
+    ) x
+
+    UNION ALL
+    SELECT 'payment_item_mismatches_over_1_brl', COUNT(*)::numeric
+    FROM payment_recon
+    WHERE items_total IS NOT NULL
+      AND paid_total IS NOT NULL
+      AND ABS(items_total - paid_total) > 1
+
+    UNION ALL
+    SELECT 'orders_with_payment_but_no_items', COUNT(*)::numeric
+    FROM payment_recon
+    WHERE items_total IS NULL AND paid_total IS NOT NULL
+
+    UNION ALL
+    SELECT 'orders_with_items_but_no_payment', COUNT(*)::numeric
+    FROM payment_recon
+    WHERE items_total IS NOT NULL AND paid_total IS NULL
+
+    UNION ALL
+    SELECT 'estimated_delivery_at_midnight', COUNT(*)::numeric
+    FROM raw.orders
+    WHERE order_estimated_delivery_date IS NOT NULL
+      AND order_estimated_delivery_date::time = TIME '00:00:00'
+
+    UNION ALL
+    SELECT 'estimated_delivery_with_time_component', COUNT(*)::numeric
+    FROM raw.orders
+    WHERE order_estimated_delivery_date IS NOT NULL
+      AND order_estimated_delivery_date::time <> TIME '00:00:00'
+
+    UNION ALL
+    SELECT 'products_missing_category', COUNT(*)::numeric
+    FROM raw.products
+    WHERE product_category_name IS NULL
+
+    UNION ALL
+    SELECT 'items_with_null_or_nonpositive_price', COUNT(*)::numeric
+    FROM raw.order_items
+    WHERE price IS NULL OR price <= 0
+
+    UNION ALL
+    SELECT 'items_with_null_or_negative_freight', COUNT(*)::numeric
+    FROM raw.order_items
+    WHERE freight_value IS NULL OR freight_value < 0
+)
+SELECT metric, metric_value
+FROM quality_metrics
+ORDER BY metric;
