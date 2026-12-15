@@ -51,7 +51,7 @@ scored AS (
         *,
 
         NTILE(4) OVER (
-            ORDER BY recency_days DESC
+            ORDER BY recency_days DESC, customer_unique_id
         ) AS r_score,
 
         CASE
@@ -61,7 +61,7 @@ scored AS (
         END AS f_score,
 
         NTILE(4) OVER (
-            ORDER BY monetary
+            ORDER BY monetary, customer_unique_id
         ) AS m_score
 
     FROM base
