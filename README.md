@@ -64,7 +64,7 @@ The Olist core dataset does not contain a reliable acquisition-channel field. Th
 | Delivery comparison | Not-late first orders: **3.18%** return rate; late first orders: **2.73%**. Difference = **+0.45 percentage points**, approximate 95% CI **−0.07 to +0.97 pp**; the interval includes zero |
 | Category comparison | Four categories passed the conservative higher-than-rest screen; one category passed the lower-than-rest screen. This is an approximate family-wise screen, not an exact adjusted p-value |
 | First-order value | Q1 return rate **3.37%** vs Q4 **2.95%**; Q1−Q4 difference **+0.41 pp**, approximate 95% CI **+0.01 to +0.82 pp**. This is a small, borderline, unadjusted comparison |
-| State comparison | SP was nominally higher than the remaining states; SC and CE were nominally lower. None of the 14 state comparisons passed the conservative |z| ≥ 3.10 screen |
+| State comparison | SP was nominally higher than the remaining states; SC and CE were nominally lower. None of the 14 state comparisons passed the conservative absolute z-score ≥ 3.10 screen |
 | Payment comparison | Voucher had the highest observed 180-day return rate (**3.76%**); one customer had no payment record and was retained as a below-threshold group |
 | Common-window value | Highest average 180-day value under the 24-hour definition: small appliances **R$338.47** and musical instruments **R$337.37**; fashion bags & accessories had the highest 24h+ repeat share (**5.1%**) |
 | Reactivation illustration | The primary benchmark produces approximately **R$21.1K**, **R$63.4K**, and **R$105.6K** at 1%, 3%, and 5%; a top-first-order-value Q4 sensitivity benchmark produces **R$29.1K**, **R$87.4K**, and **R$145.7K**. These are gross order-value illustrations, not profit, forecast, or ROI |
@@ -253,8 +253,6 @@ The average and median gaps are conditional on customers who placed a second ord
 
 ---
 
----
-
 ### 2. RFM Customer Segmentation
 
 RFM scores customers on recency, frequency, and monetary value. Approximately 97% of customers have one eligible order, so frequency is assigned through explicit business-rule buckets rather than `NTILE()`. Recency and monetary values are divided into deterministic quartiles with customer ID as a tie-breaker.
@@ -401,6 +399,8 @@ The other 11 state comparisons were not distinguishable from the remaining state
 
 MT has the highest displayed rate (3.55%), but its difference from the remaining states is not distinguishable. SP has the largest customer base and the largest number of observed returners among the displayed states. CE has the lowest displayed rate. These are observational differences, not evidence that geography causes retention. Customers in state groups below the 500-customer threshold are not displayed.
 
+---
+
 ### 7. First-Order Value and Retention
 
 Mature customers were divided into four quartiles by first-order gross order value. The quartiles use customer ID as a deterministic tie-breaker.
@@ -435,6 +435,8 @@ The primary payment type for the first order is selected as the payment record w
 
 Voucher has the highest observed rate and debit card the lowest, but the sample sizes differ considerably. No pairwise payment-method significance tests were run, so the differences remain descriptive. The single customer with no payment record is retained and is not assigned to a payment type. The output contained no separate NULL payment-type group.
 
+---
+
 ### 9. Common 180-Day Customer Value by First-Order Category
 
 This analysis uses mature customers with a complete 180-day follow-up window. It separates first-order gross order value from subsequent gross order value and reports both the any-gap and at-least-24-hour repeat-revenue definitions. Average repeat revenue is averaged across **all customers in the category**, including customers with no repeat revenue.
@@ -456,6 +458,8 @@ The output includes **24 categories and 53,672 customers** (categories with at l
 Small appliances has the highest average 180-day value under both definitions in this output: **R$346.52** under any-gap repeat revenue and **R$338.47** under the 24h+ definition. Musical instruments is close behind at R$337.70 and R$337.37, respectively. Both groups are close to the 300-customer reporting threshold, so their averages should be treated as descriptive rather than stable category benchmarks.
 
 Fashion bags & accessories has the highest 24h+ repeat share of 180-day value in this output (**5.1%**) and the highest average 24h+ repeat revenue/customer among the displayed rows (R$5.22), despite a much lower average first-order value than the top-value categories. This illustrates why initial purchase size and repeat-purchase contribution should be examined separately.
+
+---
 
 ### 10. Observed Customer Revenue to Date
 
@@ -508,6 +512,8 @@ The SQL uses CEIL() to convert scenario percentages into whole illustrative retu
 
 These are scenario calculations, not forecasts. They do not account for campaign costs, profit margin, actual treatment response, cannibalisation, or causal campaign effects. They must not be described as profit, ROI, or expected realised revenue.
 
+---
+
 ## Overall Business Takeaways
 
 1. **One-time purchasing is the main retention challenge.** Only 3.04% of the full eligible customer population had a later eligible order; the 2.15% 24h+ any-later-order rate remains a sensitivity measure, not the primary KPI.
@@ -522,6 +528,8 @@ These are scenario calculations, not forecasts. They do not account for campaign
 10. **Scenario sizing is not campaign ROI.** The main and top-value Q4 reactivation scenarios are illustrative gross order-value calculations only.
 
 The practical opportunity is to understand why one-time buyers do not return, then evaluate retention initiatives against measured repeat orders and repeat gross order value.
+
+---
 
 ## Methodological Considerations and Limitations
 
