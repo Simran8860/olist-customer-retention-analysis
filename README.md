@@ -1,19 +1,60 @@
-# Olist E-Commerce Customer Analytics (SQL)
+# Olist Customer Retention & Value Analysis
 
-Customer-level analysis of the Brazilian Olist e-commerce dataset using PostgreSQL. The project builds a reproducible raw-to-staging SQL workflow, then analyses customer cohorts, repeat purchasing, RFM segments, first-order experience, and observed 180-day customer value.
+**A PostgreSQL analytics project exploring repeat purchasing, customer cohorts, RFM segments, and 180-day customer value using the Brazilian Olist e-commerce dataset.**
 
-**Tech:** PostgreSQL · pgAdmin · CTEs · window functions · views and materialized views · conditional aggregation · statistical confidence intervals
+The goal is to turn raw marketplace tables into a reliable customer-level analytical layer, then use it to answer a practical business question: **what does repeat purchasing look like, which customer groups matter, and where should retention teams investigate further?**
 
-**Latest database refresh:** 17 December 2026, against the local PostgreSQL database `olist_analytics`. The results below are the outputs shared from the executed SQL models, not estimates reconstructed from the README.
+**Stack:** PostgreSQL 16 · pgAdmin · SQL · CTEs · window functions · views and materialized views · statistical confidence intervals
 
-> **Headline:** 2,887 of 94,983 customers (3.04%) placed a later eligible order. Under the stricter 24-hour definition, 2,039 customers (2.15%) did. Among 58,093 customers with a complete 180-day follow-up window, 1,832 (3.15%) returned within 180 days. A separate second-order analysis found 1,832 second orders within that window (average 41.4 days; median 12.3 days).
+**Dataset:** [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) · 7 source tables · 99,441 raw orders
+
+## Project snapshot
+
+| Business question | Executed finding |
+|---|---|
+| How many customers place another eligible order? | **2,887 of 94,983 (3.04%)** — the primary any-gap repeat-purchase rate |
+| How many mature customers return within 180 days? | **1,832 of 58,093 (3.15%)** |
+| Which customer segment carries the largest GMV share? | **At-Risk Big Spenders:** 17.25% of customers and 40.55% of observed GMV. The GMV share is partly by construction because the segment uses the top monetary score. |
+
+The project also examines monthly cohort activity, first-order delivery and review experience, category/state/payment associations, and two clearly labelled reactivation scenarios. Results are observational; the scenario values are gross order-value illustrations, not forecasts or ROI.
+
+## Analytical workflow
+
+```mermaid
+flowchart LR
+    A["7 Olist source tables"] --> B["Raw schema"]
+    B --> C["Data-quality checks<br/>and reconciliation"]
+    C --> D["Staging layer<br/>views + materialized views"]
+    D --> E["Customer-level analysis"]
+    E --> F["Cohort and repeat purchasing"]
+    E --> G["RFM segmentation"]
+    E --> H["180-day outcomes<br/>and customer value"]
+    E --> I["Retention-driver comparisons<br/>and scenario sizing"]
+```
+
+**SQL workflow:** import and validate source data → build the staging layer → analyse cohorts and repeat orders → segment customers with RFM → compare first-order attributes → size illustrative scenarios.
+
+## Start here
+
+| File | What it demonstrates |
+|---|---|
+| [00 — Setup schema](00_setup_schema.sql) | Raw schema and source-table structure |
+| [01 — Data-quality checks](01_data_quality_checks.sql) | Source profiling, integrity checks, and reconciliation diagnostics |
+| [02 — Build clean layer](02_build_clean_layer.sql) | Staging views, materialized views, and analytical grain |
+| [03 — Cohort retention](03_cohort_retention.sql) | Monthly cohorts, repeat purchasing, and time to second order |
+| [04 — RFM segmentation](04_rfm_segmentation.sql) | Recency, frequency, monetary scoring, and customer segments |
+| [05 — Retention drivers and customer value](05_retention_drivers_and_clv.sql) | 180-day outcomes, comparisons, value analysis, and scenario sizing |
+
+**Visual outputs:** [Cohort retention heatmap](images/cohort_retention_heatmap.svg) · [RFM segments](images/rfm_segments.svg) · [Retention drivers](images/retention_drivers.svg) · [Category return rates](images/category_return_rate.svg) · [180-day customer value](images/customer_value_180d.svg)
+
+> **Measurement note:** The 3.04% any-gap rate is the primary repeat-purchase KPI. The 24-hour version is a sensitivity definition only; timestamps alone cannot establish whether a short-gap order was a split cart or a separate purchase occasion. “Customer value” here means observed gross order value over a defined window, not predictive lifetime value.
 
 ---
 
 ## Table of Contents
 
 1. [Business Questions](#business-questions)
-2. [TL;DR: Headline Results](#tldr-headline-results)
+2. [Detailed Results at a Glance](#detailed-results-at-a-glance)
 3. [Dataset and Data Quality](#dataset-and-data-quality)
 4. [Data Model and Analytical Decisions](#data-model-and-analytical-decisions)
 5. [Analysis and Findings](#analysis-and-findings)
@@ -51,7 +92,7 @@ The Olist core dataset does not contain a reliable acquisition-channel field. Th
 
 ---
 
-## TL;DR: Headline Results
+## Detailed Results at a Glance
 
 | Finding | Latest executed result |
 |---|---|
