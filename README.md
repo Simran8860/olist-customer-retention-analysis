@@ -4,9 +4,9 @@ Customer-level analysis of the Brazilian Olist e-commerce dataset using PostgreS
 
 **Tech:** PostgreSQL · pgAdmin · CTEs · window functions · views and materialized views · conditional aggregation · statistical confidence intervals
 
-**Latest database refresh:** 15 December 2026, against the local PostgreSQL database `olist_analytics`. The results below are the outputs shared from the executed SQL models, not estimates reconstructed from the README.
+**Latest database refresh:** 17 December 2026, against the local PostgreSQL database `olist_analytics`. The results below are the outputs shared from the executed SQL models, not estimates reconstructed from the README.
 
-> **Headline:** 2,887 of 94,983 customers (3.04%) placed a later eligible order. Under the stricter 24-hour definition, 2,039 customers (2.15%) did. Among the 58,093 customers with a complete 180-day follow-up window, 1,832 (3.15%) returned within 180 days.
+> **Headline:** 2,887 of 94,983 customers (3.04%) placed a later eligible order. Under the stricter 24-hour definition, 2,039 customers (2.15%) did. Among 58,093 customers with a complete 180-day follow-up window, 1,832 (3.15%) returned within 180 days. A separate second-order analysis found 1,832 second orders within that window (average 41.4 days; median 12.3 days).
 
 ---
 
@@ -57,14 +57,17 @@ The Olist core dataset does not contain a reliable acquisition-channel field. Th
 |---|---|
 | Staging population | 99,441 raw orders reconciled to 98,199 staged orders and 94,983 distinct customers; reconciliation difference = **0** |
 | Repeat purchasing, all customers | **2,887 / 94,983 (3.04%)** had a later eligible order; **2,039 / 94,983 (2.15%)** had a later order at least 24 hours after the first |
-| Mature 180-day return | **1,832 / 58,093 (3.15%)** returned within 180 days; strict 24-hour version: **1,132 / 58,093 (1.95%)** |
+| Mature 180-day return | **1,832 / 58,093 (3.15%)** returned within 180 days; the any-later-order 24h+ sensitivity: **1,132 / 58,093 (1.95%)** |
 | Cohort retention | Weighted monthly activity: **0.48%** at Month 1, **0.34%** at Month 2, **0.26%** at Month 3, **0.23%** at Month 6, and **0.18%** at Month 12 |
+| Second-order timing, mature cohort | **1,832 / 58,093** customers placed a second order within 180 days; average gap **41.4 days**, median **12.3 days**. Of these, **1,092** second orders were at least 24 hours after the first (average **69.5 days**, median **58.1 days**) |
 | RFM | At-Risk Big Spenders: **16,383 customers (17.25%)** and **40.55%** of observed GMV; the revenue share is partly by construction because this segment is selected using the top monetary score |
 | Delivery comparison | Not-late first orders: **3.18%** return rate; late first orders: **2.73%**. Difference = **+0.45 percentage points**, approximate 95% CI **−0.07 to +0.97 pp**; the interval includes zero |
 | Category comparison | Four categories passed the conservative higher-than-rest screen; one category passed the lower-than-rest screen. This is an approximate family-wise screen, not an exact adjusted p-value |
 | First-order value | Q1 return rate **3.37%** vs Q4 **2.95%**; Q1−Q4 difference **+0.41 pp**, approximate 95% CI **+0.01 to +0.82 pp**. This is a small, borderline, unadjusted comparison |
-| Common-window value | Highest average 180-day value under the 24-hour definition: small appliances **R$338.47** and musical instruments **R$337.37** |
-| Reactivation illustration | 1%, 3%, and 5% hypothetical reactivation of the mature At-Risk Big Spender subset correspond to approximately **R$21.1K**, **R$63.4K**, and **R$105.6K** in illustrative incremental gross order value, not profit, forecast, or ROI |
+| State comparison | SP was nominally higher than the remaining states; SC and CE were nominally lower. None of the 14 state comparisons passed the conservative |z| ≥ 3.10 screen |
+| Payment comparison | Voucher had the highest observed 180-day return rate (**3.76%**); one customer had no payment record and was retained as a below-threshold group |
+| Common-window value | Highest average 180-day value under the 24-hour definition: small appliances **R$338.47** and musical instruments **R$337.37**; fashion bags & accessories had the highest 24h+ repeat share (**5.1%**) |
+| Reactivation illustration | The primary benchmark produces approximately **R$21.1K**, **R$63.4K**, and **R$105.6K** at 1%, 3%, and 5%; a top-first-order-value Q4 sensitivity benchmark produces **R$29.1K**, **R$87.4K**, and **R$145.7K**. These are gross order-value illustrations, not profit, forecast, or ROI |
 
 All monetary amounts are Brazilian reais (R$). Order value is item price plus freight (gross order value / GMV), not Olist's net revenue. All retention-driver findings are observational associations, not causal effects.
 
@@ -205,6 +208,8 @@ The 24-hour threshold is a sensitivity definition, not proof that orders placed 
 
 #### Time to second purchase
 
+Across all observed repeat customers, the second eligible order occurred after an average of **80.8 days** and a median of **28.1 days**. These figures use customers with an observed second order over the available dataset window; customers do not all have the same follow-up duration.
+
 | Metric | Result |
 |---|---:|
 | Customers with a second eligible order | 2,887 |
@@ -226,6 +231,27 @@ The median is much lower than the mean, indicating a long right tail: some repea
 *Percentages sum to 99.9% due to rounding.*
 
 The under-24-hour count above describes the gap to the second order only. The separate 24-hour repeat-rate measure counts whether a customer has any later eligible order at least 24 hours after their first; a customer whose second order is within 24 hours may still have a later third order that meets the threshold.
+
+#### Second-order timing within the mature 180-day cohort
+
+Section 3D-3 restricts the population to customers whose first eligible order has a complete 180-day observation window. It then measures whether their **second order specifically** occurred within that window.
+
+| Metric | Result |
+|---|---:|
+| Mature customers with a complete 180-day window | 58,093 |
+| Customers with a second order within 180 days | 1,832 (**3.15%**) |
+| Customers without a second order within 180 days | 56,261 |
+| Average second-order gap, among the 1,832 second-orderers | **41.4 days** |
+| Median second-order gap, among the 1,832 second-orderers | **12.3 days** |
+| Second orders at least 24 hours after the first | 1,092 (**1.88%** of the mature cohort) |
+| Average gap among these 24h+ second-orderers | 69.5 days |
+| Median gap among these 24h+ second-orderers | 58.1 days |
+
+The average and median gaps are conditional on customers who placed a second order within 180 days; they do not include non-returners as 180-day event times and are not survival-analysis estimates.
+
+**Do not conflate the two 24h+ counts:** the Step 3C measure is **1,132 customers** with *any* later order at least 24 hours after the first. Section 3D-3 finds **1,092 customers** whose *second order itself* was at least 24 hours later. A customer may have a second order within 24 hours and a later third order beyond that threshold.
+
+---
 
 ---
 
@@ -361,9 +387,19 @@ The state comparison includes groups with at least 500 mature customers. It repo
 | SC | 2,270 | 51 | 2.25% | 1.71%–2.94% |
 | CE | 841 | 15 | **1.78%** | 1.08%–2.92% |
 
-MT has the highest displayed rate but a relatively small sample (563). SP has the largest customer base and the largest number of observed returners among the displayed states. CE has the lowest displayed rate. These rates are descriptive; the query does not perform adjusted pairwise state comparisons. Customers in state groups below the 500-customer threshold are not displayed.
+#### State versus all other reported states
 
----
+The updated query compares each qualifying state with all remaining states combined, using a Newcombe-Wilson confidence interval for the difference.
+
+| State | Return rate | Difference vs. rest (percentage points) | 95% CI for difference | z-score | Nominal 95% result |
+|---|---:|---:|---:|---:|---|
+| SP | 3.39% | **+0.40** | +0.11 to +0.70 | 2.694 | Higher than rest |
+| SC | 2.25% | **−0.94** | −1.50 to −0.23 | −2.522 | Lower than rest |
+| CE | 1.78% | **−1.39** | −2.11 to −0.24 | −2.290 | Lower than rest |
+
+The other 11 state comparisons were not distinguishable from the remaining states at the nominal 95% interval level. **None of the 14 comparisons passed the conservative absolute z-score ≥ 3.10 screen.** The three nominal signals should therefore not be presented as robust after the conservative multiple-comparison screen.
+
+MT has the highest displayed rate (3.55%), but its difference from the remaining states is not distinguishable. SP has the largest customer base and the largest number of observed returners among the displayed states. CE has the lowest displayed rate. These are observational differences, not evidence that geography causes retention. Customers in state groups below the 500-customer threshold are not displayed.
 
 ### 7. First-Order Value and Retention
 
@@ -386,44 +422,40 @@ The interval narrowly excludes zero. This is a small, borderline, unadjusted com
 
 ### 8. Payment Type and Retention
 
-The primary payment type for the first order is selected as the payment record with the largest payment value, with deterministic tie-breakers. The four payment types below meet the minimum sample size of 200.
+The primary payment type for the first order is selected as the payment record with the largest payment value, with deterministic tie-breakers. All **58,093 mature customers** are retained through a LEFT JOIN. Payment groups with at least 200 customers are reported normally; smaller groups remain visible with a threshold flag.
 
-| Primary first-order payment type | Customers | Returners | 180-day return rate | Wilson 95% CI |
-|---|---:|---:|---:|---:|
-| Voucher | 1,888 | 71 | **3.76%** | 2.99%–4.72% |
-| Boleto | 12,149 | 381 | 3.14% | 2.84%–3.46% |
-| Credit card | 43,456 | 1,364 | 3.14% | 2.98%–3.31% |
-| Debit card | 599 | 16 | 2.67% | 1.65%–4.29% |
-| NULL / unclassified | 1 | N/A | N/A | N/A |
-| **Total** | **58,093** | | | |
+| Primary first-order payment group | Customers | Returners | 180-day return rate | Wilson 95% CI | Reporting status |
+|---|---:|---:|---:|---:|---|
+| Voucher | 1,888 | 71 | **3.76%** | 2.99%–4.72% | Reported |
+| Boleto | 12,149 | 381 | 3.14% | 2.84%–3.46% | Reported |
+| Credit card | 43,456 | 1,364 | 3.14% | 2.98%–3.31% | Reported |
+| Debit card | 599 | 16 | 2.67% | 1.65%–4.29% | Reported |
+| No payment record | 1 | 0 | 0.00% | 0.00%–79.35% | Below 200-customer threshold |
+| **Total** | **58,093** | **1,832** | **3.15%** | | |
 
-Voucher has the highest observed rate and debit card the lowest, but the sample sizes differ considerably. No pairwise payment-method significance tests were run, so the differences remain descriptive. The single NULL payment type is retained in the count reconciliation and is not silently assigned to a payment category.
-
----
+Voucher has the highest observed rate and debit card the lowest, but the sample sizes differ considerably. No pairwise payment-method significance tests were run, so the differences remain descriptive. The single customer with no payment record is retained and is not assigned to a payment type. The output contained no separate NULL payment-type group.
 
 ### 9. Common 180-Day Customer Value by First-Order Category
 
-This analysis uses mature customers with a complete 180-day follow-up window. It separates first-order gross order value from subsequent gross order value. The stricter repeat-revenue measure counts later orders at least 24 hours after the first order.
+This analysis uses mature customers with a complete 180-day follow-up window. It separates first-order gross order value from subsequent gross order value and reports both the any-gap and at-least-24-hour repeat-revenue definitions. Average repeat revenue is averaged across **all customers in the category**, including customers with no repeat revenue.
 
 The output includes **24 categories and 53,672 customers** (categories with at least 300 mature customers).
 
-| First-order category | Customers | Avg. first-order value | Avg. 24h+ repeat revenue | Avg. 180-day value (24h+) | Repeat share of 180-day value |
-|---|---:|---:|---:|---:|---:|
-| small_appliances | 383 | R$335.99 | R$2.48 | **R$338.47** | 0.7% |
-| musical_instruments | 336 | R$336.68 | R$0.69 | **R$337.37** | 0.2% |
-| office_furniture | 825 | R$262.49 | R$3.01 | **R$265.50** | 1.1% |
-| watches_gifts | 2,761 | R$247.77 | R$4.01 | **R$251.77** | 1.6% |
-| cool_stuff | 2,667 | R$195.38 | R$1.65 | **R$197.03** | 0.8% |
-| fashion_bags_accessories | 1,196 | R$96.92 | R$5.22 | R$102.13 | **5.1%** |
-| bed_bath_table | 5,562 | R$130.72 | R$4.37 | R$135.09 | 3.2% |
+| First-order category | Customers | Avg. first-order value | Avg. any-gap repeat revenue/customer | Avg. 24h+ repeat revenue/customer | Avg. 180-day value (any-gap) | Avg. 180-day value (24h+) | 24h+ repeat share of value |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| small_appliances | 383 | R$335.99 | R$10.53 | R$2.48 | R$346.52 | **R$338.47** | 0.7% |
+| musical_instruments | 336 | R$336.68 | R$1.02 | R$0.69 | R$337.70 | **R$337.37** | 0.2% |
+| office_furniture | 825 | R$262.49 | R$5.82 | R$3.01 | R$268.31 | **R$265.50** | 1.1% |
+| watches_gifts | 2,761 | R$247.77 | R$4.36 | R$4.01 | R$252.12 | **R$251.77** | 1.6% |
+| cool_stuff | 2,667 | R$195.38 | R$2.17 | R$1.65 | R$197.55 | **R$197.03** | 0.8% |
+| fashion_bags_accessories | 1,196 | R$96.92 | R$7.55 | R$5.22 | R$104.47 | R$102.13 | **5.1%** |
+| bed_bath_table | 5,562 | R$130.72 | R$8.07 | R$4.37 | R$138.79 | R$135.09 | 3.2% |
 
 ![Average first-order and 180-day customer value for selected categories](images/customer_value_180d.svg)
 
-The highest average 180-day value belongs to small appliances, followed closely by musical instruments. Both groups are close to the 300-customer reporting threshold, so their averages should be treated as descriptive rather than stable category benchmarks.
+Small appliances has the highest average 180-day value under both definitions in this output: **R$346.52** under any-gap repeat revenue and **R$338.47** under the 24h+ definition. Musical instruments is close behind at R$337.70 and R$337.37, respectively. Both groups are close to the 300-customer reporting threshold, so their averages should be treated as descriptive rather than stable category benchmarks.
 
-Fashion bags & accessories has the highest repeat share of 180-day value in this output (5.1%), despite a much lower average first-order value than the top-value categories. This illustrates why initial purchase size and repeat-purchase contribution should be examined separately.
-
----
+Fashion bags & accessories has the highest 24h+ repeat share of 180-day value in this output (**5.1%**) and the highest average 24h+ repeat revenue/customer among the displayed rows (R$5.22), despite a much lower average first-order value than the top-value categories. This illustrates why initial purchase size and repeat-purchase contribution should be examined separately.
 
 ### 10. Observed Customer Revenue to Date
 
@@ -458,55 +490,57 @@ Older customers and cohorts have had more time to accumulate purchases. Use the 
 | First order not late | 52,864 | 3.18% | 1.98% |
 | First order late | 4,069 | 2.73% | 1.57% |
 
-The stricter definition lowers the measured rate in every group. The delivery-group difference is similar under both definitions, but the sensitivity table is descriptive and does not add a separate significance test for the 24-hour rates.
+The stricter definition lowers the measured rate in every group. The delivery-group difference is similar under both definitions, but this sensitivity table is descriptive and does not add a separate significance test for the 24-hour rates.
 
 #### Illustrative reactivation scenario: At-Risk Big Spenders
 
-The scenario applies hypothetical 1%, 3%, and 5% reactivation rates to the **13,085 mature customers** classified as At-Risk Big Spenders. The benchmark is **R$161.28** average 180-day repeat revenue among mature customers who returned under the 24-hour definition.
+The scenario applies hypothetical 1%, 3%, and 5% reactivation rates to the **13,085 mature customers** classified as At-Risk Big Spenders. The main benchmark is **R$161.28**, the average 180-day repeat-order value among all mature customers who returned under the 24-hour definition.
 
-| Assumed reactivation rate | Illustrative incremental returners | Benchmark repeat value per returner | Illustrative incremental gross order value |
-|---:|---:|---:|---:|
-| 1% | 131 | R$161.28 | **R$21,128.25** |
-| 3% | 393 | R$161.28 | **R$63,384.75** |
-| 5% | 655 | R$161.28 | **R$105,641.25** |
+A second benchmark of **R$222.41** is calculated among 24h+ returners whose first-order value falls in the deterministic **Q4 (top) first-order-value quartile**. This is a sensitivity benchmark only; it is not a forecast that At-Risk Big Spenders will behave like that subgroup.
+
+| Assumed reactivation rate | Illustrative incremental returners | Main benchmark per returner | Gross order value: main benchmark | Q4 sensitivity benchmark per returner | Gross order value: Q4 sensitivity |
+|---:|---:|---:|---:|---:|---:|
+| 1% | 131 | R$161.28 | **R$21,128.25** | R$222.41 | **R$29,135.18** |
+| 3% | 393 | R$161.28 | **R$63,384.75** | R$222.41 | **R$87,405.54** |
+| 5% | 655 | R$161.28 | **R$105,641.25** | R$222.41 | **R$145,675.90** |
+
+The SQL uses CEIL() to convert scenario percentages into whole illustrative returners. The displayed benchmark values are rounded to two decimals, while scenario totals use the underlying unrounded averages; multiplying the displayed rounded benchmark by the displayed returner count may therefore differ slightly from the scenario total.
 
 These are scenario calculations, not forecasts. They do not account for campaign costs, profit margin, actual treatment response, cannibalisation, or causal campaign effects. They must not be described as profit, ROI, or expected realised revenue.
 
----
-
 ## Overall Business Takeaways
 
-1. **One-time purchasing is the main retention challenge.** Only 3.04% of the full eligible customer population had a later eligible order; the strict 24-hour rate was 2.15%.
-2. **The typical repeat customer returned sooner than the mean suggests.** Median time to second order was 28.1 days, compared with an 80.8-day average.
+1. **One-time purchasing is the main retention challenge.** Only 3.04% of the full eligible customer population had a later eligible order; the 2.15% 24h+ any-later-order rate remains a sensitivity measure, not the primary KPI.
+2. **Second-order timing depends on the observation window.** Across all observed repeat customers, median time to second order was 28.1 days (mean 80.8). In the common 180-day mature cohort, 1,832 customers placed a second order within the window; their median gap was 12.3 days (mean 41.4).
 3. **At-Risk Big Spenders merit careful investigation.** They represent 17.25% of customers and 40.55% of GMV, but the high revenue share is partly built into how the segment is defined.
 4. **Delivery differences are not conclusive.** The observed 0.45 percentage-point gap has a confidence interval that includes zero.
 5. **Review score does not show a simple linear relationship with repeat purchasing.** The 3-star group has the highest observed rate, while the 4-star group has the lowest.
 6. **First-order category shows the clearest screened differences in this analysis.** Four categories are flagged higher and one lower than the rest under the conservative exploratory screen. These associations are not causal.
-7. **First-order spending is not a simple loyalty proxy.** Q1 has a slightly higher observed return rate than Q4, but the difference is small and borderline.
-8. **Customer-value comparisons need a common window.** The 180-day view is more comparable across customers than revenue accumulated over unequal observation periods.
-9. **Scenario sizing is not campaign ROI.** The reactivation estimates are illustrative gross order-value calculations only.
+7. **State differences are modest and do not pass the conservative screen.** SP is nominally higher than the remaining states, while SC and CE are nominally lower; none of the 14 state comparisons passed the absolute z-score ≥ 3.10 threshold.
+8. **First-order spending is not a simple loyalty proxy.** Q1 has a slightly higher observed return rate than Q4, but the difference is small and borderline.
+9. **Customer-value comparisons need a common window.** Fashion bags & accessories has the highest 24h+ repeat share of common-window value among the reported categories (5.1%), while small appliances has the highest average 180-day value.
+10. **Scenario sizing is not campaign ROI.** The main and top-value Q4 reactivation scenarios are illustrative gross order-value calculations only.
 
 The practical opportunity is to understand why one-time buyers do not return, then evaluate retention initiatives against measured repeat orders and repeat gross order value.
-
----
 
 ## Methodological Considerations and Limitations
 
 - **Eligible-order population:** the staging model excludes canceled/unavailable or missing-status orders, missing purchase timestamps, orders without line items, and orders without a matched customer. It is not a delivered-orders-only population.
-- **Right-censoring:** the 180-day retention-driver and common-window customer-value analyses include only customers whose first eligible order is at least 180 days before the latest purchase timestamp.
+- **Right-censoring:** the 180-day retention-driver, Section 3D-3 second-order timing, and common-window customer-value analyses include only customers whose first eligible order is at least 180 days before the latest purchase timestamp. In Section 3D-3, the average and median gap are conditional on customers who placed a second order within the 180-day window; this is not a survival analysis.
 - **Different denominators:** counts vary across tables because review, delivery, payment, state, and category fields may be missing or because minimum reporting thresholds apply. The README states each denominator where the output supports it.
 - **Monthly cohort activity:** the cohort measure is activity during a specific calendar month after acquisition, not cumulative retention or a rolling “returned at any time” measure.
 - **Repeat definition:** the 24-hour threshold is a sensitivity rule. Timestamps alone cannot establish whether orders placed close together represent split carts or distinct purchase occasions.
 - **First-order category:** one category is assigned per order using the highest-priced item. Multi-category orders are therefore simplified.
 - **Category screening:** the z ≥ 3.10 rule is an approximate family-wise screen for up to 24 comparisons, not an exact adjusted p-value. Category analyses are univariate and exploratory.
-- **State and payment comparisons:** observed rates and Wilson intervals are descriptive. Pairwise adjusted tests were not run for every state or payment category.
+- **State comparisons:** each qualifying state is compared with all remaining states combined using an approximate Newcombe-Wilson interval and z-score. The absolute z-score ≥ 3.10 rule is a conservative approximate family-wise screen; none of the 14 state comparisons passed it. The nominal 95% signals are exploratory.
+- **Payment comparisons:** observed rates and Wilson intervals are descriptive. No pairwise adjusted tests were run. The query distinguishes a missing payment record from a payment row with a NULL payment type; only one customer had no payment record in the latest output.
 - **First-order value comparison:** the Q1/Q4 difference is an approximate unadjusted test. The confidence interval narrowly excludes zero; this is not strong or causal evidence.
 - **Confounding:** category, order value, state, delivery, review score, and cohort timing may be related. A multivariable model would be a natural next step.
 - **RFM labels:** rule-based descriptive segments, not a predictive churn model. The “New” label is based on the RFM score rules and does not verify acquisition status.
 - **Customer value:** the preferred comparison uses a common 180-day window. Revenue to date is historical and not maturity-adjusted.
 - **Gross order value:** item price plus freight is not Olist net revenue, contribution margin, or profit.
 - **No acquisition channel:** the core data does not support reliable acquisition-channel analysis or marketing ROI claims.
-- **Scenario assumptions:** reactivation percentages are hypothetical and the resulting amounts are gross order-value illustrations, not forecasts or campaign returns.
+- **Scenario assumptions:** reactivation percentages are hypothetical and the resulting amounts are gross order-value illustrations, not forecasts or campaign returns. The Q4 sensitivity benchmark is the observed average 24h+ repeat revenue among returners in the top first-order-value quartile; applying it to the At-Risk segment does not establish that segment's expected value.
 
 ---
 
