@@ -273,6 +273,67 @@ GROUP BY 1
 ORDER BY 1;
 
 
+-- 3D-3. SECOND-ORDER GAP IN THE MATURE 180-DAY COHORT
+-- Restrict eligibility to customers with a full 180-day follow-up window.
+-- The counts below include all mature customers, including those with no
+-- second order in the window. Average/median gap statistics are conditional
+-- on customers whose second order occurred within 180 days; they are NOT
+-- all-customer event-time estimates or a survival-analysis result.
+-- The 24h+ columns refer to the SECOND order's gap only. They differ from
+-- returned_180d_ge1d, which counts any later order >= 24h after the first.
+
+WITH data_end AS (
+    SELECT MAX(purchase_ts) AS max_ts
+    FROM stg.orders
+),
+mature AS (
+    SELECT f.customer_unique_id
+    FROM stg.customer_first_order f
+    CROSS JOIN data_end d
+    WHERE f.first_order_ts <= d.max_ts - INTERVAL '180 days'
+),
+mature_gaps AS (
+    SELECT
+        m.customer_unique_id,
+        g.days_to_second_order
+    FROM mature m
+    LEFT JOIN stg.first_to_second_gap g
+        ON g.customer_unique_id = m.customer_unique_id
+       AND g.days_to_second_order <= 180
+)
+SELECT
+    COUNT(*) AS mature_customers,
+    COUNT(days_to_second_order) AS customers_with_second_order_within_180d,
+    COUNT(*) FILTER (
+        WHERE days_to_second_order IS NULL
+    ) AS customers_without_second_order_within_180d,
+
+    ROUND(AVG(days_to_second_order)::numeric, 1)
+        AS avg_days_among_second_orderers,
+    ROUND(
+        PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY days_to_second_order)::numeric,
+        1
+    ) AS median_days_among_second_orderers,
+
+    COUNT(*) FILTER (
+        WHERE days_to_second_order >= 1
+    ) AS customers_second_order_24h_plus_within_180d,
+    ROUND(
+        AVG(days_to_second_order) FILTER (
+            WHERE days_to_second_order >= 1
+        )::numeric,
+        1
+    ) AS avg_days_24h_plus_second_orderers,
+    ROUND(
+        (
+            PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY days_to_second_order)
+                FILTER (WHERE days_to_second_order >= 1)
+        )::numeric,
+        1
+    ) AS median_days_24h_plus_second_orderers
+FROM mature_gaps;
+
+
 -- 3E. OBSERVATION-WINDOW CHECK
 -- Keep this result with your project notes so the censoring cutoff is clear.
 
