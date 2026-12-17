@@ -319,8 +319,10 @@ SELECT
         WHERE days_to_second_order >= 1
     ) AS customers_second_order_24h_plus_within_180d,
     ROUND(
-        AVG(days_to_second_order) FILTER (
-            WHERE days_to_second_order >= 1
+        (
+            AVG(days_to_second_order) FILTER (
+                WHERE days_to_second_order >= 1
+            )
         )::numeric,
         1
     ) AS avg_days_24h_plus_second_orderers,
