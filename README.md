@@ -6,6 +6,8 @@ The goal is to turn raw marketplace tables into a reliable customer-level analyt
 
 **Stack:** PostgreSQL 16 · pgAdmin · SQL · CTEs · window functions · views and materialized views · statistical confidence intervals
 
+**Latest results refresh:** 17 December 2026 · Local database: `olist_analytics`
+
 **Dataset:** [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) · 7 source tables · 99,441 raw orders
 
 ## Project snapshot
