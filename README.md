@@ -1,4 +1,4 @@
-# Olist E-Commerce Analytics — SQL, Customer Intelligence & Power BI
+# Olist E-Commerce Analytics - SQL, Customer Intelligence & Power BI
 
 An end-to-end analytics portfolio project using the Olist Brazilian E-Commerce Public Dataset. This repository brings together two complementary workstreams: PostgreSQL customer/retention analytics and a Power BI business performance dashboard.
 
@@ -6,8 +6,8 @@ An end-to-end analytics portfolio project using the Olist Brazilian E-Commerce P
 
 | Workstream | Focus | Tools |
 |---|---|---|
-| [01 — Customer analytics (SQL)](#01--customer-analytics--postgresql) | Data quality, clean analytical layer, cohorts, repeat purchase, RFM, customer value and retention drivers | PostgreSQL 16, SQL |
-| [02 — Business performance dashboard (Power BI)](#02--business-performance-dashboard--power-bi) | Revenue, sales composition, freight economics, delivery reliability and review performance | Power BI, Power Query, DAX |
+| [01 - Customer analytics (SQL)](#01--customer-analytics--postgresql) | Data quality, clean analytical layer, cohorts, repeat purchase, RFM, customer value and retention drivers | PostgreSQL 16, SQL |
+| [02 - Business performance dashboard (Power BI)](#02--business-performance-dashboard--power-bi) | Revenue, sales composition, freight economics, delivery reliability and review performance | Power BI, Power Query, DAX |
 
 ## Business context
 
@@ -15,18 +15,18 @@ Olist is a Brazilian online marketplace. Its public dataset contains separate re
 
 **Dataset:** [Olist Brazilian E-Commerce Public Dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce). Raw source CSVs are not committed here; obtain them from Kaggle and follow the instructions in the relevant workstream.
 
-## 01 — Customer analytics | PostgreSQL
+## 01 - Customer analytics | PostgreSQL
 
 The SQL workstream builds a reproducible customer-level analytical layer and investigates repeat purchasing, cohort activity, RFM segments, first-order associations and observed 180-day customer value.
 
 **Start with these scripts, in order:**
 
-1. [00_setup_schema.sql](00_setup_schema.sql) — raw schema and source-table structure.
-2. [01_data_quality_checks.sql](01_data_quality_checks.sql) — profiling, integrity checks and reconciliation.
-3. [02_build_clean_layer.sql](02_build_clean_layer.sql) — staging views/materialized views and analytical grain.
-4. [03_cohort_retention.sql](03_cohort_retention.sql) — monthly cohorts, repeat purchase and time to second order.
-5. [04_rfm_segmentation.sql](04_rfm_segmentation.sql) — recency, frequency, monetary scoring and segments.
-6. [05_retention_drivers_and_clv.sql](05_retention_drivers_and_clv.sql) — 180-day outcomes, driver comparisons and scenario sizing.
+1. [00_setup_schema.sql](00_setup_schema.sql) - raw schema and source-table structure.
+2. [01_data_quality_checks.sql](01_data_quality_checks.sql) - profiling, integrity checks and reconciliation.
+3. [02_build_clean_layer.sql](02_build_clean_layer.sql) - staging views/materialized views and analytical grain.
+4. [03_cohort_retention.sql](03_cohort_retention.sql) - monthly cohorts, repeat purchase and time to second order.
+5. [04_rfm_segmentation.sql](04_rfm_segmentation.sql) - recency, frequency, monetary scoring and segments.
+6. [05_retention_drivers_and_clv.sql](05_retention_drivers_and_clv.sql) - 180-day outcomes, driver comparisons and scenario sizing.
 
 ### Selected customer analytics results
 
@@ -45,14 +45,14 @@ These are observational results. Customer value is observed gross order value, n
 - [Category return rates](images/category_return_rate.svg)
 - [180-day customer value](images/customer_value_180d.svg)
 
-## 02 — Business performance dashboard | Power BI
+## 02 - Business performance dashboard | Power BI
 
 The Power BI workstream transforms nine relational source files into a star-schema-oriented semantic model with four fact tables, four dimensions, a delivery-status lookup and a dedicated measure table. The report includes an introduction page and three analytical pages.
 
 **Dashboard sections:**
-- Executive overview — revenue, orders, average order value, reviews, payment mix and state/category contribution.
-- Sales and performance — installment distribution, freight cost and category economics.
-- Delivery performance — on-time/late delivery, geographic and category risk, delay and review comparisons.
+- Executive overview - revenue, orders, average order value, reviews, payment mix and state/category contribution.
+- Sales and performance - installment distribution, freight cost and category economics.
+- Delivery performance - on-time/late delivery, geographic and category risk, delay and review comparisons.
 
 ### Dashboard preview
 
