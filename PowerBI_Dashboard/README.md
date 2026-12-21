@@ -1,4 +1,4 @@
-# Olist E-Commerce Performance Dashboard — Power BI
+# Olist E-Commerce Performance Dashboard - Power BI
 
 ### Overview
 
@@ -12,7 +12,7 @@ Nine relational source files were transformed into a structured analytical model
 
 Olist operates as a multi-seller marketplace connecting small businesses across Brazil to major e-commerce channels. Order, payment, delivery, and review data are captured across separate operational datasets, making it difficult to evaluate revenue, logistics performance, and customer satisfaction from a single analytical view.
 
-This project builds a structured semantic model and interactive Power BI report that brings these areas together — from overall revenue performance to delivery reliability by state and product category.
+This project builds a structured semantic model and interactive Power BI report that brings these areas together - from overall revenue performance to delivery reliability by state and product category.
 
 ---
 
@@ -35,12 +35,12 @@ All monetary values in the source dataset are recorded in **Brazilian Real (BRL)
 
 | Attribute | Detail |
 |---|---|
-| Source | Kaggle — Olist Brazilian E-Commerce Public Dataset |
+| Source | Kaggle - Olist Brazilian E-Commerce Public Dataset |
 | Raw source files | 9 relational CSV files |
 | Time period | Sep 2016 – Oct 2018 |
 | Currency | BRL (R$) |
 | Report grain | Order item |
-| Geography | Brazil — state and city level |
+| Geography | Brazil - state and city level |
 
 ### Model Tables
 
@@ -54,8 +54,8 @@ All monetary values in the source dataset are recorded in **Brazilian Real (BRL)
 | `dim_products` | Dimension | 32,951 | Product ID and product category |
 | `dim_sellers` | Dimension | 3,095 | Seller ID, city, and state |
 | `dim_date` | Dimension | 714 | Generated calendar table |
-| `Delivery Status` | Lookup | — | Disconnected table used for On-Time / Late analysis |
-| `Measure` | Measure Table | — | Disconnected table used to organize DAX measures |
+| `Delivery Status` | Lookup | - | Disconnected table used for On-Time / Late analysis |
+| `Measure` | Measure Table | - | Disconnected table used to organize DAX measures |
 
 ---
 
@@ -302,7 +302,7 @@ Calculates the share of orders associated with credit-card payments.
 
 - **São Paulo is the leading revenue-generating state**, contributing approximately R$5.8M compared with R$2.1M from Rio de Janeiro.
 - **Credit cards dominate the payment mix**, accounting for approximately 75% of orders in the Executive Overview.
-- **Delivery performance is associated with customer satisfaction** — the dashboard shows a substantially higher average rating for on-time orders than late orders.
+- **Delivery performance is associated with customer satisfaction** - the dashboard shows a substantially higher average rating for on-time orders than late orders.
 - **Late-delivery risk varies considerably by geography**, with several states showing materially higher late-delivery rates than the overall report KPI.
 - **Freight burden varies significantly across product categories**, with some categories having freight costs that represent a substantial share of revenue.
 - **Overall delivery reliability remains relatively high**, with the report showing approximately 91.9% on-time delivery and 8.1% late delivery.
@@ -371,12 +371,12 @@ The `.pbix` file is also not included because the report file exceeds GitHub's s
 
 ## What I Learned
 
-- **Star Schema Design** — structuring transactional data into appropriate fact and dimension tables rather than relying on a single flattened dataset.
-- **Data Modelling** — understanding how relationship cardinality and filter direction affect analytical results.
-- **Filter Context** — learning how slicers and visual interactions propagate through the semantic model.
-- **DAX** — building explicit measures using functions such as `CALCULATE`, `DIVIDE`, `DISTINCTCOUNT`, and aggregation functions.
-- **Dashboard UX** — moving from simply displaying metrics to structuring information around business questions and decision-making.
-- **Executive Reporting** — reducing a complex transactional dataset into focused KPIs and visuals that communicate performance clearly.
+- **Star Schema Design** - structuring transactional data into appropriate fact and dimension tables rather than relying on a single flattened dataset.
+- **Data Modelling** - understanding how relationship cardinality and filter direction affect analytical results.
+- **Filter Context** - learning how slicers and visual interactions propagate through the semantic model.
+- **DAX** - building explicit measures using functions such as `CALCULATE`, `DIVIDE`, `DISTINCTCOUNT`, and aggregation functions.
+- **Dashboard UX** - moving from simply displaying metrics to structuring information around business questions and decision-making.
+- **Executive Reporting** - reducing a complex transactional dataset into focused KPIs and visuals that communicate performance clearly.
 
 ---
 
